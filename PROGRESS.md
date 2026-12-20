@@ -1,0 +1,64 @@
+# Curriculum Table of Contents & Progress Tracker
+
+> **How to use this file:** Check off `- [x]` as you finish each stage, external resource, project, or interview drill. When returning after days away, jump straight to **"Current Bookmark"** below.  
+> **Concepts & Glossary:** Check **[docs/concepts_and_faq.md](docs/concepts_and_faq.md)** for deeper *"why does this work?"* Q&As and **[docs/math_and_ml_glossary.md](docs/math_and_ml_glossary.md)** for a topic-organized math/API cheat sheet.
+
+- **Current Bookmark:** `Stage 1 -> Karpathy Zero to Hero Ep. 1 (micrograd) + Tabular Refresher`
+- **Target Hardware:** Windows + NVIDIA RTX 5070 Ti (16 GB VRAM)
+- **Primary Pivot:** AI Engineer / Applied MLE (Milestone 1) -> Music/Audio Capstone Paper (Milestone 2)
+
+---
+
+## Setup Checklist (One-Time)
+- [x] Install Python 3.13 or 3.14 (`winget install Python.Python.3.13`)
+- [x] Run `./setup_env.sh` (Git Bash) or `.\setup_env.ps1` (PowerShell) to create `.venv`, install PyTorch `cu128`, and register Jupyter kernel **`AI Launchpad (.venv)`**
+- [x] Open `C:\Users\delma\Projects\ai-ml-launchpad` as your active workspace
+
+---
+
+## Foundations: Environment, Math & PyTorch Basics *(Done)*
+- [x] **Notebook 00:** [00_environment_and_gpu_check.ipynb](notebooks/00_environment_and_gpu_check.ipynb) — Verified CUDA + `sm_120`, CPU vs. GPU (`FP32` / `BF16`) benchmark
+- [x] **Notebook 01:** [01_python_numpy_and_math_intuition.ipynb](notebooks/01_python_numpy_and_math_intuition.ipynb) — Completed all 4 `TODO` cells (Cosine similarity, Matrix shapes, Gradient descent, Stable Softmax)
+- [x] **Notebook 02:** [02_pytorch_autograd_and_mlp.ipynb](notebooks/02_pytorch_autograd_and_mlp.ipynb) — Completed `forward()` + 5-step training loop (`76.37%` val accuracy)
+
+---
+
+## Stage 1: Python/PyTorch Muscle & Applied Tabular MLE
+- [ ] **Karpathy Ep. 1 (`micrograd`):** Watch *Neural Networks: Zero to Hero* Ep. 1 -> close video -> rebuild a scalar autograd engine in Python yourself
+- [ ] **Karpathy Ep. 2–4 (`makemore`):** Character bigram -> MLP -> Activations, Gradients & BatchNorm (implement along the way without copy-pasting)
+- [ ] **Tabular Data Refresher:** Complete Kaggle Learn *Pandas* + *Intermediate ML* (or fast.ai Tabular lesson)
+- [ ] **Project #1 (Un-spoonfed):** Real messy tabular dataset in Python (`pandas` cleaning -> leak-free time/group split -> tree baseline vs. PyTorch MLP -> ROC-AUC & calibration plot)
+- [ ] **Interview Drill (Stage 1):** Complete Stage 1 items & mock debugging drill in [docs/interview_prep_tracker.md](docs/interview_prep_tracker.md)
+
+---
+
+## Stage 2: Transformer & LLM Internals
+- [ ] **Karpathy Ep. 8 (`GPT Tokenizer`):** Understand BPE merges, UTF-8 byte encoding, and why tokenization quirks break LLMs
+- [ ] **Karpathy Ep. 7 (`GPT from scratch`):** Build causal self-attention and a Transformer block from spec (use [03](notebooks/03_tokenizers_and_self_attention.ipynb) / [04](notebooks/04_tiny_gpt_and_minimind.ipynb) as reference/GPU training harness without peeking first)
+- [ ] **Interview Drill (Stage 2):** Live-code causal self-attention & explain context windows, logits, and sampling
+
+---
+
+## Stage 3: AI Engineering — RAG, Tool-Calling & Automated Evals *(Milestone 1 Target)*
+- [ ] **Core Reading:** Anthropic *Building Effective Agents* + Evals guides + selected chapters of Chip Huyen's *AI Engineering* (RAG, Agents, Evals, Latency/Cost)
+- [ ] **Compact Serving Intuition:** Complete [05_inference_benchmarking_and_kv_cache.ipynb](notebooks/05_inference_benchmarking_and_kv_cache.ipynb) (Prefill vs. Decode, KV cache VRAM math, quantization—skipping Go gateway)
+- [ ] **Project #2 (Un-spoonfed):** Build a Python RAG + tool-calling service (model-agnostic: local Ollama on 5070 Ti or cloud API) with hybrid search, Pydantic structured outputs, and a 50+ case automated eval harness
+- [ ] **Milestone 1 Check:** Complete Track A & mock AI Engineer system design in [docs/interview_prep_tracker.md](docs/interview_prep_tracker.md)
+
+---
+
+## Stage 4: Music & Audio AI Capstone *(Milestone 2 Target)*
+- [ ] **Audio Foundations:** Build `AudioCNN` in [06_audio_spectrograms_and_music_classifier.ipynb](notebooks/06_audio_spectrograms_and_music_classifier.ipynb) and train on a real music dataset (`FMA-small` / `GTZAN` / `ESC-50`)
+- [ ] **Review Capstone Pitch:** [docs/capstone_paper_pitch.md](docs/capstone_paper_pitch.md)
+- [ ] **Independent Capstone:** Build [07_capstone_neural_playlist_transitions.ipynb](notebooks/07_capstone_neural_playlist_transitions.ipynb) (`FMA-small` pipeline, 2017 DSP baseline, twin-tower `NeuralTransitionScorer`, TSP sequencer evaluation)
+- [ ] **Write-Up & Mock Interviews:** Draft arXiv-style paper & complete Track B mocks in [docs/interview_prep_tracker.md](docs/interview_prep_tracker.md)
+
+---
+
+## Session Log
+| Date | Session Focus | Notes / Next Step |
+| :--- | :--- | :--- |
+| 2026-12-09 | Repo initialized in `/c/Users/delma/Projects/ai-ml-launchpad` | Next: install Python 3.12, run `./setup_env.sh`, open Notebook 00 |
+| 2026-12-09 | Completed Notebook 00 (`CPU 259.17 ms`, `5070 Ti FP32 4.06 ms`, `BF16 1.55 ms`, 167.6x speedup); covered `torch`, CUDA, `FP32`/`FP16`/`BF16`, VRAM bandwidth & quantization | Next: Notebook 01 (4 `TODO` exercises) |
+| 2026-12-09 | Completed Notebook 01 (all 4 `TODO`s: cosine similarity, `X @ W + b` batch shapes, gradient descent, stable softmax) | Next: Phase 1 -> Notebook 02 (`02_pytorch_autograd_and_mlp.ipynb`) |
+| 2026-12-10 | Completed Notebook 02 (`76.37%` val accuracy, `0.513` log-loss); created `docs/concepts_and_faq.md` & `docs/math_and_ml_glossary.md` | Restructured curriculum around Karpathy *Zero to Hero*, tabular `pandas`/ML, un-spoonfed AI Engineering (RAG + Evals), and Audio Capstone; Next: Stage 1 (Karpathy Ep. 1 `micrograd`) |

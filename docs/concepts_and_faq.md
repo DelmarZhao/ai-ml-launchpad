@@ -1,0 +1,231 @@
+# Concepts & FAQ (Plain-English Deep Dives)
+
+A companion reference to the notebooks, capturing the *"Wait, why does that actually work?"* questions that come up along the way—without cluttering the notebooks themselves.
+
+> **Tip:** Click any question to expand the explanation. New sections are added as you progress through the curriculum.  
+> **Need a fast formula / API lookup instead?** See **[math_and_ml_glossary.md](math_and_ml_glossary.md)**.
+
+---
+
+## Notebook 00: Environment, GPU & Precision
+*Source: [notebooks/00_environment_and_gpu_check.ipynb](../notebooks/00_environment_and_gpu_check.ipynb)*
+
+<details>
+<summary><strong>1. What are <code>torch</code>, <code>CUDA</code>, <code>cu128</code>, and <code>sm_120</code>?</strong></summary>
+
+- **`torch` (PyTorch):** The standard Python library for deep learning. Its core data type is a `Tensor`—an N-dimensional array (1D vector, 2D matrix, 3D+ batch) like a multi-dimensional Go `[]float32`, except a `Tensor` can live in either **CPU RAM** or **GPU VRAM**.
+- **`CUDA`:** NVIDIA's hardware/driver platform that turns Python/PyTorch matrix ops (`a @ b`) into parallel machine instructions running across thousands of GPU cores.
+- **`cu128`:** Indicates PyTorch was compiled against **CUDA 12.8**.
+- **`sm_120`:** NVIDIA's internal hardware architecture code for **Blackwell** (RTX 5070 Ti). Like CPU instruction targets (`amd64` / `AVX-512`), older CUDA builds don't ship compiled kernels for `sm_120`, which is why your `.venv` requires `cu128`.
+
+</details>
+
+<details>
+<summary><strong>2. What do <code>FP32</code>, <code>FP16</code>, and <code>BF16</code> mean (and why "16")?</strong></summary>
+
+The number is the **bit width** (`16` = 16 bits = **2 bytes**; `32` = 32 bits = **4 bytes**). Every floating-point number splits its bits into **Sign** (`+`/`-`), **Exponent** (**range** — how huge/tiny numbers can get), and **Mantissa** (**precision** — decimal detail):
+
+| Format | Bytes | Layout (`Sign \| Exp \| Mantissa`) | Plain-English Tradeoff |
+| :--- | :---: | :--- | :--- |
+| **`FP32`** | 4 | `1 \| 8 \| 23` | Same as Go `float32`. High precision & wide range, but heavy on memory and bandwidth. |
+| **`FP16`** | 2 | `1 \| 5 \| 10` | Half the VRAM, **but** only 5 exponent bits (max ~`65,504`)—gradients easily overflow to `NaN` during training. |
+| **`BF16`** (*Brain Float 16*) | 2 | `1 \| 8 \| 7` | **Modern AI sweet spot.** Half the VRAM, **same 8-bit exponent range as `FP32`**, just fewer decimal digits. Neural nets tolerate slight rounding noise far better than overflow. |
+
+</details>
+
+<details>
+<summary><strong>3. Why is <code>BF16</code> faster even after matrices are already in GPU VRAM?</strong></summary>
+
+Two hardware reasons stack together:
+1. **Memory hierarchy inside the GPU (`VRAM -> on-chip SRAM/registers -> compute cores`):** VRAM sits off-die next to the GPU chip. To multiply `A @ B`, the chip must stream tiles from VRAM into tiny on-chip caches/registers. At **2 bytes** (`BF16`) instead of **4 bytes** (`FP32`), each trip moves **half as many bytes** over the VRAM bus (and fits twice as many numbers in fast on-chip SRAM).
+2. **Dedicated Tensor Cores:** Modern NVIDIA GPUs include specialized Tensor Core circuits built specifically for `BF16`/`FP16` matrix-tile math, delivering multiples higher TFLOPS than general-purpose `FP32` cores.
+
+*(Also remember `torch.cuda.synchronize()` in benchmarks: GPU kernel launches are **async**—Python queues work onto the GPU and returns immediately, so without synchronizing you only time Python dispatch overhead!)*
+
+</details>
+
+<details>
+<summary><strong>4. What does "quantization" mean?</strong></summary>
+
+**Quantization** means representing model weights (and sometimes activations/KV cache) with **fewer bits**—rounding `BF16`/`FP32` floats onto a coarser grid like **`FP8` / `INT8`** (1 byte) or **`INT4`** (0.5 bytes, two weights packed per byte).
+
+On a 16 GB GPU (RTX 5070 Ti), this gives two big wins during inference:
+1. **Fits larger models in VRAM:** A 14B-parameter model in `BF16` takes ~28 GB (won't fit); in `INT4` it shrinks to ~7 GB.
+2. **Faster token generation (Decode):** Because Decode generates 1 token at a time and is **memory-bandwidth-bound** (streaming weights from VRAM to compute cores), halving or quartering weight bytes speeds up tokens/sec directly—at the cost of a small accuracy tradeoff.
+
+</details>
+
+---
+
+## Notebook 01: Python, NumPy & Math Intuition
+*Source: [notebooks/01_python_numpy_and_math_intuition.ipynb](../notebooks/01_python_numpy_and_math_intuition.ipynb)*
+
+<details>
+<summary><strong>5. Why does Cosine Similarity always land in <code>[-1, 1]</code>, even for huge numbers?</strong></summary>
+
+Don't confuse `len(u)` (number of array slots) with `||u||` (**Euclidean / L2 norm**, the Pythagorean arrow length $\sqrt{u_0^2 + u_1^2 + \dots}$).
+
+Dividing by `||u|| * ||v||` is algebraically identical to **rescaling both vectors to length `1.0` first**:
+$$\frac{u \cdot v}{\|u\| \, \|v\|} = \left(\frac{u}{\|u\|}\right) \cdot \left(\frac{v}{\|v\|}\right)$$
+For example, `[300, 400]` has Pythagorean length `500`, so `u / 500 = [0.6, 0.8]` (length `1.0`). Once both vectors are unit-length arrows, their dot product equals $\cos(\theta)$ and is locked between `-1` (opposite) and `+1` (same direction)—regardless of how huge the original numbers were.
+
+</details>
+
+<details>
+<summary><strong>6. Why does the dot product of two unit vectors equal <code>cos(θ)</code>—even beyond 2D?</strong></summary>
+
+Even in 768D or 4,096D, **any two vectors starting at the origin still lie on a single flat 2D sheet (plane)**—just like two skewers poking out of `(0, 0, 0)` in 3D can always rest on one flat piece of cardboard.
+
+Rotate your coordinate view onto that 2D plane so unit vector `u` points along the first axis (`[1, 0, 0, ..., 0]`) and unit vector `v` sits at angle $\theta$ (`[cos(θ), sin(θ), 0, ..., 0]` by right-triangle trig, since hypotenuse = `1`). Rotation preserves lengths and dot products, and all extra `0` dimensions contribute `0 × 0 = 0`, leaving:
+$$u \cdot v = (1)(\cos\theta) + (0)(\sin\theta) = \cos(\theta)$$
+
+</details>
+
+<details>
+<summary><strong>7. When does Cosine Similarity lose useful information (e.g., <code>[500, 100]</code> vs. <code>[5, 1]</code>)?</strong></summary>
+
+Cosine similarity **deliberately throws away vector magnitude** and compares pure **proportions/direction**. Because `[500, 100]` and `[5, 1]` share the same `5 : 1` ratio, cosine similarity scores both `[500, 100]` vs `[500, 100]` and `[500, 100]` vs `[5, 1]` as **`1.0`**.
+
+- **Feature (use Cosine Similarity):** When scale/volume shouldn't matter—e.g., matching a quiet 10-second rock clip against a loud 5-minute rock track, or matching document topics regardless of word count.
+- **Bug (use Euclidean Distance <code>||u - v||</code> or Dot Product):** When absolute quantities matter—e.g., `[500 kills, 100 deaths]` vs `[5 kills, 1 death]` or `[$500 price, 100 reviews]` vs `[$5 price, 1 review]`.
+
+</details>
+
+<details>
+<summary><strong>8. How should I picture <code>X @ W + b</code>, and what is <code>b</code> doing?</strong></summary>
+
+Read `W` (`4 × 2`) **column by column**:
+- Each row of `X` (`5 × 4`) is 1 match's 4 raw stats.
+- Each **column** of `W` is an independent **"judge"** (a 4-element weight recipe). `X @ W` dots every match row with Judge 0 (Column 0) and Judge 1 (Column 1), collapsing 4 stats down to **2 judge scores per match** -> shape `(5, 2)`.
+- **`W` decides what inputs matter and how strongly they're weighted; `b` (bias) sets each judge's baseline starting score / trigger threshold when all inputs are zero** (since `0 * anything` is stuck at `0`, scaling `W` alone can never shift the zero-point).
+
+</details>
+
+<details>
+<summary><strong>9. How do loss functions work <em>without</em> hardcoding the answer (like <code>3</code> in <code>(w - 3)^2</code>)?</strong></summary>
+
+In Notebook 01 Exercise 3, `(w - 3)^2` is just the single-point shortcut (`x = 1, y_true = 3`) so the 2D bowl plot stays simple. In real ML, you never hardcode the hidden rule—you pass observed training pairs `(xs, ys_true)` and measure **Mean Squared Error** between predictions `w * xs` and observed labels `ys_true`:
+$$L(w) = \text{mean}\Big((w \cdot x - y_{\text{true}})^2\Big), \qquad \frac{dL}{dw} = \text{mean}\Big(2(w \cdot x - y_{\text{true}})\cdot x\Big)$$
+Notice **`3` never appears in the code**—only `w` and the data `(xs, ys_true)`.
+
+*(And because real training averages loss across mini-batches, a single weight step lowers the **batch average**—it is completely normal for error on one individual sample to tick up slightly while most samples improve. Each mini-batch defines a slightly shifted loss bowl, which is why **Stochastic** Gradient Descent curves wiggle noisily downward.)*
+
+</details>
+
+<details>
+<summary><strong>10. Why pick squared error <code>(ŷ - y)^2</code>, and what do <code>grad</code> and <code>lr</code> each do?</strong></summary>
+
+- **Why `(ŷ - y)^2`?** A loss function is a chosen scorecard balancing **what mistakes to penalize** and **friendly calculus slopes**. Plain `(ŷ - y)` lets `+5` and `-5` cancel out; `|ŷ - y|` has a sharp kink at `0` and constant `±1` slope; `(ŷ - y)^2` forms a smooth U-bowl `>= 0` whose slope `2 * error` punishes big misses hard and shrinks toward `0` near the bottom. *(For probabilities/classification, you swap MSE for Softmax + Cross-Entropy `-ln(p)`.)*
+- **`grad` vs. `lr`:** With 1 weight, `grad` is its 1D derivative; with a multi-weight matrix `W`, `W.grad` is a **same-shaped tensor of partial derivatives** (each weight's personal slope). **`lr` (learning rate)** is the unit-converter / safety throttle translating slope (`Δloss / Δweight`) into a safe weight step (`-lr * grad`) so you don't overshoot the valley.
+
+</details>
+
+<details>
+<summary><strong>11. Why Softmax (<code>e^z / sum(e^z)</code>), why <code>e</code>, and why <code>z - max(z)</code> unconditionally?</strong></summary>
+
+- **Concrete example (`z = [2.0, 1.0, 0.0]`):**
+  1. $e^{2.0} \approx 7.389,\ e^{1.0} \approx 2.718,\ e^{0.0} = 1.000$
+  2. Sum = `11.107`
+  3. Divide by sum -> **`[0.665, 0.245, 0.090]`** (all `> 0`, summing to `1.0`).
+- **Why are we "allowed" to do this?** Raw logits from `X @ W + b` don't start out calibrated; **Softmax is a chosen differentiable interface contract**. Because training runs *through* Softmax (paired with Cross-Entropy `-ln(p)`), gradient descent tunes `W` and `b` so post-Softmax probabilities match real-world frequencies!
+- **Why `e^z`?** Always strictly positive, strictly increasing, shift-invariant ($e^{z-c}$ cancels $e^{-c}$ top and bottom), and $e^x$ is the exact inverse of `ln` in Cross-Entropy—canceling nicely into the clean gradient `predicted_prob - true_prob`.
+- **Why `z - max(z)` ALWAYS runs in production:** It re-centers scores as **"gap behind the leader"** (`leader = 0.0`, all others `<= 0`).
+  - Huge positive logits (`[1000, 1001, 999]`) shift to `[-1, 0, -2]` -> **prevents `+inf` overflow**.
+  - Huge negative logits (`[-1000, -1001, -999]`) shift up to `[-1, -2, 0]` (since `max = -999`) -> **prevents `0/0` underflow**.
+  - Mixed extremes (`[2, -5000]`) give `[0, -5002]` -> `exp` is `[1.0, 0.0]`, sum is `>= 1.0` -> **`[1.0, 0.0]`, safe against `NaN`!**
+
+</details>
+
+<details>
+<summary><strong>12. NumPy elementwise ops vs. reductions (<code>np.max</code>, <code>np.sum</code>) &amp; immutability</strong></summary>
+
+- **No mutation:** Standard NumPy math (`+`, `-`, `/`, `np.exp`) always returns a **new** array without modifying inputs in place. *(In PyTorch, in-place mutating methods exist and end with `_`, like `w.zero_()`.)*
+- **Elementwise ops (`np.exp`, `+`, `/`):** Apply element-by-element across *any* shape (1D, 2D, 3D+).
+- **Reductions (`np.max`, `np.sum`, `np.mean`):** Collapse the **entire** array into 1 scalar by default. Once you work on 2D+ batches `(batch, classes)`, pass `axis=-1` in NumPy (or `dim=-1` in PyTorch) to reduce *per row* instead of smashing the whole batch together.
+
+</details>
+
+---
+
+## Notebook 02: PyTorch Autograd & MLP
+*Source: [notebooks/02_pytorch_autograd_and_mlp.ipynb](../notebooks/02_pytorch_autograd_and_mlp.ipynb)*
+
+<details>
+<summary><strong>13. How does <code>requires_grad=True</code> work, and how do 2D weights still funnel to a scalar <code>loss</code>?</strong></summary>
+
+- Any tensor computed from a `requires_grad=True` tensor automatically inherits `requires_grad=True` so PyTorch can wire up the computation DAG during the forward pass. *(During inference/eval, wrap code in `with torch.no_grad():` to turn graph tracking off and save VRAM.)*
+- Even when `W` has shape `(2, 1)` or `(512, 512)` and runs across a batch of `B` items, your final loss (like `torch.mean(...)` or `CrossEntropyLoss`) averages all batch errors down into **one single scalar `()`**:
+  - `X (3, 2) @ W (2, 1)` -> `y_pred (3, 1)` -> `sq_errors (3, 1)` -> `mean()` -> `loss ()`
+- Calling `loss.backward()` computes $\partial \text{loss} / \partial W_{ij}$ for every entry and writes `W.grad` with the **exact same shape** as `W`.
+
+</details>
+
+<details>
+<summary><strong>14. Forward vs. Backward vs. Optimizer Step (Altitude vs. Steepness)</strong></summary>
+
+Keep the three training-loop stages strictly separate:
+1. **Forward pass (`y_pred = ...`, `loss = ...`):** Measures **altitude** (*"How wrong are my current weights?"*).
+2. **`loss.backward()`:** Walks the computation DAG in reverse (backpropagation) to measure **tilt/steepness** (`W.grad`). It does **not** multiply by `lr`, does **not** edit `W`, and does **not** change `loss`.
+3. **`optimizer.step()` (or `W -= lr * W.grad`):** Actually updates the weights—followed by `zero_grad()` so gradients from the next batch don't add onto old ones.
+
+</details>
+
+<details>
+<summary><strong>15. Practical traps where <code>steepness != altitude</code> during training</strong></summary>
+
+- **High loss, near-zero slope (Flat Plateau / Vanishing Gradients):** e.g., Dead ReLUs stuck `< 0` (`grad = 0`) or saturated Sigmoids—the loss dashboard is terrible, yet the optimizer gets no directional signal. *(Fixed via normalization, skip connections, proper activations/losses.)*
+- **Low loss, huge slope (Narrow Steep Canyon / Exploding Gradients):** A normal `lr * huge_grad` step catapults weights out of the ravine, spiking loss to `NaN`. *(Fixed via gradient clipping `clip_grad_norm_`.)*
+- **Moderate loss, zero slope (Saddle Points &amp; Potholes):** Vanilla gradient descent freezes where `grad == 0`; momentum-based optimizers like **Adam** carry speed across flat passes.
+
+</details>
+
+<details>
+<summary><strong>16. What is <code>ReLU</code>, and how do stacked <code>Linear + ReLU</code> layers model curves?</strong></summary>
+
+- **Name:** **Re**ctified **L**inear **U**nit (`max(0, x)`), borrowed from electrical rectifiers that block negative signal and pass positive signal linearly.
+- **How hinges build curves:** Each `Linear -> ReLU` neuron creates **one crease/hinge** in the input space (`0` on one side, tilted ramp on the other). When the next `Linear` layer sums many differently placed hinges together, it approximates smooth curves out of flat facets—just like a 3D mesh builds a sphere from flat triangles.
+- **Why stack 2+ hidden layers instead of 1 giant wide layer?** Depth gives **hierarchical composition** (like folding a sheet of paper twice before cutting): Layer 1 learns basic feature combinations, and Layer 2 puts hinges on top of Layer 1's concepts, multiplying expressive power with far fewer parameters.
+- **Why ReLU over Sigmoid/Tanh?** ReLU keeps a constant `1.0` slope for all `x > 0` (preventing vanishing gradients) and is just `max(0, x)` in hardware (no `exp()`).
+
+</details>
+
+<details>
+<summary><strong>17. <code>(N,)</code> vs. <code>(N, 1)</code>, Broadcasting, and why <code>.squeeze(-1)</code> matters</strong></summary>
+
+- **`(N,)`** is a **1D vector** (one index: `v[i]`); **`(N, 1)`** is a **2D matrix** with `N` rows and `1` column (`m[i, 0]`).
+- **Broadcasting** lets NumPy/PyTorch virtually stretch size-`1` or missing leading dimensions (aligned from the **right**) during elementwise math (`+`, `-`, `*`):
+  - **Intended:** `(5, 2) + (2,)` aligns as `(5, 2) + (1, 2)` -> `(5, 2)`.
+  - **Accidental bug:** `(3200, 1) - (3200,)` right-aligns as `(3200, 1) - (1, 3200)` and silently broadcasts into a `(3200, 3200)` all-pairs grid! Calling `.squeeze(-1)` turns `(B, 1)` into `(B,)` so shapes match cleanly.
+
+</details>
+
+<details>
+<summary><strong>18. <code>sigmoid</code> vs. <code>softmax</code>, <code>torch.bernoulli</code>, and <code>BCEWithLogitsLoss</code></strong></summary>
+
+- **`sigmoid(z) = 1 / (1 + e^-z)` vs. `softmax`:** Use **Softmax** when $K$ mutually exclusive classes within *one* item must sum to `1.0`. Use **Sigmoid** when each row in a batch has its own **independent** binary probability in `(0, 1)` (`sigmoid(z)` is actually 2-class Softmax on `[z, 0]`).
+- **`torch.bernoulli(probs)`:** Draws one random `0/1` coin flip per probability—simulating real production click logs where you only observe whether a user clicked (`1`) or skipped (`0`), never the hidden latent probability.
+- **`BCEWithLogitsLoss`:** Fuses `sigmoid` + Binary Cross-Entropy (`-y*ln(p) - (1-y)*ln(1-p)`) into one numerically stable step. Your model outputs **raw logits**, training calibrates those logits into accurate probabilities through the loss, and at evaluation you apply `torch.sigmoid(...)` to inspect `(0, 1)` probabilities.
+
+</details>
+
+<details>
+<summary><strong>19. Hyperparameters &amp; Training Conventions (<code>hidden_dim</code>, <code>X</code>/<code>y</code>, <code>AdamW</code>, <code>train()</code>/<code>eval()</code>, <code>&gt;= 0.5</code>)</strong></summary>
+
+- **`hidden_dim` &amp; interpretability:** A chosen hyperparameter trading capacity against overfitting (`too small` = underfits; `too large` = memorizes training noise). Individual hidden neurons encode blended patterns in superposition, so you evaluate MLPs via validation metrics rather than naming each neuron.
+- **`X_train` / `y_train`:** Linear-algebra naming convention—uppercase `X` for a 2D feature matrix `(N, D)`, lowercase `y` for a 1D label vector `(N,)`.
+- **`AdamW`:** **Ada**ptive **M**oment Estimation (tracks running gradient momentum + per-weight variance scaling) + **W** (decoupled weight decay, gently shrinking large weights to curb overfitting).
+- **`model.train()` / `model.eval()`:** Mode-switch flags (for layers like `Dropout` and `BatchNorm`)—they do **not** run training or evaluation by themselves. Always pair `model.eval()` with `with torch.no_grad():` during validation/serving.
+- **Why `probs &gt;= 0.5` beats random sampling for accuracy:** If true click rate is `80%`, always predicting `1` gets **`80%`** expected accuracy, whereas sampling at 80%/20% drops accuracy to `0.8² + 0.2² = 68%`. *(In real Ads/ranking systems, however, continuous probabilities feed `eCPM = pCTR × bid` directly and models are evaluated on Log-Loss and ROC-AUC rather than `0.5` accuracy.)*
+
+</details>
+
+<details>
+<summary><strong>20. Why can <code>Val Loss</code> climb while <code>Train Loss</code> keeps dropping?</strong></summary>
+
+Every training dataset mixes **true signal** with **irreducible random noise** (e.g., probabilistic Bernoulli clicks).
+1. **Early epochs:** Both `Train Loss` and `Val Loss` fall together as the model learns the true rules.
+2. **Later epochs (Overfitting):** With enough parameters, the model begins bending extra ReLU hinges to memorize coincidences in `X_train` and pushes predictions toward overconfident extremes (`98%` / `2%`). On `X_train`, `Train Loss` keeps shrinking; on unseen `X_val`, those overconfident misses get hit hard by `-ln(p)`, driving `Val Loss` up into a U-curve.
+
+*(Standard fixes: **Early Stopping** at the `Val Loss` minimum, **Weight Decay / Dropout**, or **more training data**. Also note that probabilistic `0/1` outcomes impose a **Bayes accuracy ceiling** below 100% that even an oracle cannot beat.)*
+
+</details>

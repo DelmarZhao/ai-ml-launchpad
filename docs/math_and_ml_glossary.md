@@ -1,0 +1,75 @@
+# Math, ML & Inference Quick Reference Glossary
+
+A topic-organized cheat sheet of core equations, PyTorch/NumPy primitives, and when to use each—built for fast lookup long after you finish the notebooks.
+
+> **Need the deeper *"why does this work?"* intuition?** See **[concepts_and_faq.md](concepts_and_faq.md)**.
+
+**Quick Navigation:**
+- [1. Linear Algebra, Tensors & Similarity](#1-linear-algebra-tensors--similarity)
+- [2. Activations, Logits & Probabilities](#2-activations-logits--probabilities)
+- [3. Loss Functions & Metrics](#3-loss-functions--metrics)
+- [4. Training, Optimization & Failure Modes](#4-training-optimization--failure-modes)
+- [5. Hardware, Precision & Systems](#5-hardware-precision--systems)
+
+---
+
+## 1. Linear Algebra, Tensors & Similarity
+
+| Term & API | Equation / Rule | What It Means & When Used |
+| :--- | :--- | :--- |
+| **Tensor Shapes & Broadcasting**<br>`.shape`, `.squeeze(-1)` | Align dims from the **right**; dims match if equal, `1`, or missing | `(N,)` is 1D; `(N, 1)` is a 2D column. Broadcasting virtually stretches size-`1` axes during `+`, `-`, `*`. Use `.squeeze(-1)` to turn `(B, 1)` -> `(B,)` so `(B, 1) - (B,)` doesn't accidentally expand into `(B, B)`. |
+| **Dot Product**<br>`np.dot(u, v)`, `a @ b` | $u \cdot v = \sum_i u_i v_i$ | Multiplies matching positions and sums them. Captures **both alignment and magnitude**. Building block of linear layers and attention scores. |
+| **L2 / Euclidean Norm**<br>`np.linalg.norm(u)` | $\|u\|_2 = \sqrt{\sum_i u_i^2}$ | Geometric (Pythagorean) length/magnitude of a vector—distinct from `len(u)` (element count). |
+| **Cosine Similarity**<br>`dot(u, v) / (norm(u) * norm(v))` | $\cos\theta = \dfrac{u \cdot v}{\|u\|_2 \|v\|_2} \in [-1, 1]$ | Normalizes both vectors to length `1` first, measuring **pure direction/proportion** regardless of scale. Use when ratios/vibe matter more than volume (e.g., text topics, audio style embeddings). |
+| **Euclidean (L2) Distance**<br>`np.linalg.norm(u - v)` | $\|u - v\|_2 = \sqrt{\sum_i (u_i - v_i)^2}$ | Straight-line distance between two vector tips. Use when **absolute scale/magnitudes** matter (`[500, 100]` != `[5, 1]`). |
+| **Linear Layer & Bias (`b`)**<br>`X @ W + b`, `nn.Linear(in, out)` | $Y = XW + b$ | Each column of `W` acts like an independent learned "judge" dotting every row of `X` (`(B, D_in) @ (D_in, D_out) -> (B, D_out)`). **`W`** sets input weights/scaling; **`b`** sets each neuron's baseline offset/threshold when all inputs are `0`. |
+
+---
+
+## 2. Activations, Logits & Probabilities
+
+| Term & API | Equation / Rule | What It Means & When Used |
+| :--- | :--- | :--- |
+| **Logits** | Raw scores $\in (-\infty, +\infty)$ | Unbounded outputs of a final `Linear` layer *before* converting to probabilities (`sigmoid` or `softmax`). |
+| **ReLU**<br>`nn.ReLU()`, `torch.relu()` | $\text{ReLU}(x) = \max(0, x)$ | **Rectified Linear Unit.** Zeroes negatives, passes positives linearly. Gives each neuron a "hinge" so stacked layers can fit curves, while keeping slope `1.0` for `x > 0` (cheap in hardware, avoids vanishing gradients). |
+| **Sigmoid ($\sigma$)**<br>`torch.sigmoid(z)` | $\sigma(z) = \dfrac{1}{1 + e^{-z}} \in (0, 1)$ | Squashes each logit **independently** into a `(0, 1)` probability (2-class Softmax on `[z, 0]`). Use for binary / multi-label outputs like independent per-ad `pCTR`. |
+| **Softmax**<br>`F.softmax(z, dim=-1)` | $\dfrac{e^{z_i - \max(z)}}{\sum_j e^{z_j - \max(z)}}$ | Turns $K$ logits for **one item** into mutually exclusive probabilities summing to `1.0`. Subtracting `max(z)` prevents both `+inf` overflow and `0/0` underflow without changing the result. |
+| **Bernoulli Distribution**<br>`torch.bernoulli(probs)` | $P(Y{=}1)=p,\ P(Y{=}0)=1{-}p$ | Single biased coin flip. Models binary real-world outcomes (clicked `1` vs. skipped `0`) given latent probability `p`. |
+
+---
+
+## 3. Loss Functions & Metrics
+
+| Term & API | Equation / Rule | What It Means & When Used |
+| :--- | :--- | :--- |
+| **MSE (L2 Loss)**<br>`nn.MSELoss()` | $\frac{1}{N}\sum_{i=1}^N (\hat{y}_i - y_i)^2$ | Smooth U-bowl `>= 0` punishing large misses quadratically with slope shrinking smoothly near `0`. Standard loss for **continuous numerical predictions** (price, latency). |
+| **MAE (L1 Loss)**<br>`nn.L1Loss()` | $\frac{1}{N}\sum_{i=1}^N \|\hat{y}_i - y_i\|$ | V-shaped absolute error. Less sensitive to extreme outliers than MSE, **but** has a sharp kink at `0` and constant `±1` slope. |
+| **Binary Cross-Entropy / Log-Loss**<br>`nn.BCEWithLogitsLoss()` | $-\frac{1}{N}\sum [y_i \ln p_i + (1{-}y_i)\ln(1{-}p_i)]$ | Standard loss for **binary `0/1` targets** (`p = sigmoid(logit)`). Heavily penalizes overconfident wrong guesses, forcing calibrated probabilities. Always pass **raw logits** to `BCEWithLogitsLoss` for numerical stability. |
+| **Multi-Class Cross-Entropy**<br>`nn.CrossEntropyLoss()` | $-\frac{1}{N}\sum_{i=1}^N \ln p_{i,\, y_i}$ | Fuses **Softmax + `-ln(prob of true class)`**. Standard loss for picking 1 winner out of $K$ classes (classification, LLM next-token prediction). |
+| **Accuracy vs. Log-Loss vs. ROC-AUC** | Threshold accuracy vs. calibration vs. ranking | Accuracy (`p >= 0.5`) maximizes 0/1 match on balanced labels, **but** misleads on imbalanced events (e.g., 2% CTR -> predicting all `0` gets 98% accuracy). Use **Log-Loss** for probability calibration and **ROC-AUC** for ranking quality. |
+| **Bayes Error Ceiling** | Irreducible noise limit | Maximum theoretical accuracy achievable even by an oracle knowing the true probabilities—imposed by stochastic `0/1` outcomes in the real world. |
+
+---
+
+## 4. Training, Optimization & Failure Modes
+
+| Term & API | Equation / Rule | What It Means & When Used |
+| :--- | :--- | :--- |
+| **Backpropagation & Autograd**<br>`requires_grad`, `loss.backward()`, `zero_grad()`, `torch.no_grad()` | Reverse-mode Chain Rule over DAG | Forward pass computes scalar `loss` (altitude) and records ops touching `requires_grad=True` tensors. `.backward()` **only fills `.grad`** (slopes)—it does not update weights. Call `zero_grad()` each step so gradients don't accumulate; wrap eval/inference in `with torch.no_grad():`. |
+| **Epoch vs. Mini-Batch (SGD)** | 1 full pass vs. 1 batch step | One **mini-batch** averages loss over $B$ samples and takes 1 weight step (**Stochastic** Gradient Descent). One **epoch** = iterating once through the entire training dataset. |
+| **Gradient ($\nabla L$) & Learning Rate ($\eta$)**<br>`w = w - lr * grad` | $\nabla_W L = [\partial L / \partial W_{ij}]$ | `W.grad` has the **same shape as `W`**, giving each weight's uphill slope. **`lr`** translates slope into a safe step size: too small = stalls; too large = overshoots / explodes to `NaN`. |
+| **AdamW & Weight Decay**<br>`torch.optim.AdamW(params, lr)` | Momentum + per-weight scaling + decay | Default modern optimizer. Smooths noisy gradients via momentum, scales step size per weight using gradient variance, and gently shrinks huge weights (**W** = decoupled weight decay) to reduce overfitting. |
+| **Train / Val / Test Split** | Seen vs. tuning vs. final exam | **`train`** updates weights; **`val`** measures generalization & catches overfitting (never backpropagated on); **`test`** is held locked until final evaluation. Pair `model.eval()` (layer modes like Dropout) with `torch.no_grad()`. |
+| **Overfitting vs. Underfitting & Early Stopping** | Memorizing noise vs. too little capacity | **Underfitting:** `Train` and `Val` loss both stay high (increase capacity / train longer). **Overfitting:** `Train Loss` falls while `Val Loss` climbs back up as the model memorizes training noise with overconfident predictions—stop at the `Val Loss` minimum (**Early Stopping**), add Weight Decay/Dropout, or add data. |
+| **Vanishing / Exploding Gradients & Saddle Points** | Flat plateaus vs. steep canyons | **Vanishing / Dead ReLU:** `loss` high, `grad ≈ 0` -> learning stalls (fix: ReLU/GELU, LayerNorm, residual skips). **Exploding:** `loss` modest, `grad` spikes -> `NaN` (fix: gradient clipping). **Saddle points:** `grad == 0` on flat passes (fix: Adam momentum). |
+
+---
+
+## 5. Hardware, Precision & Systems
+
+| Term & API | Equation / Rule | What It Means & When Used |
+| :--- | :--- | :--- |
+| **`FP32` / `FP16` / `BF16`** | `1\|8\|23` vs `1\|5\|10` vs `1\|8\|7` bits | Bit width (`32` = 4B, `16` = 2B). **`FP16`** halves VRAM but its 5-bit exponent overflows easily (`> 65,504`). **`BF16`** keeps `FP32`'s 8-bit exponent range in 2 bytes, making it the modern AI default. |
+| **Quantization (`FP8`, `INT8`, `INT4`)** | Fewer bits per weight/activation | Rounds trained weights onto a coarser grid (`1B` or `0.5B`). Cuts VRAM footprint (fitting bigger models on 16 GB GPUs) and speeds up memory-bandwidth-bound inference, trading minor precision. |
+| **CUDA, Tensor Cores & Async Sync**<br>`torch.cuda.synchronize()` | `sm_120` = Blackwell (`cu128`) | CUDA dispatches parallel kernels onto GPU cores **asynchronously**. Tensor Cores accelerate `BF16`/`FP16` matrix tiles far beyond `FP32` cores. Always call `torch.cuda.synchronize()` before stopping GPU timers. |
+| **Compute-Bound vs. Memory-Bandwidth-Bound** | Arithmetic intensity bottleneck | **Compute-bound:** Big dense matmuls (e.g., `4096×4096`, LLM Prefill) saturate Tensor Core TFLOPS. **Memory-bandwidth-bound:** Small-batch / 1-token-at-a-time Decode waits on bytes streaming from `VRAM -> on-chip SRAM/registers -> compute cores`. |
