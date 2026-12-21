@@ -6,4 +6,5 @@ __pycache__/
 *.pt
 *.safetensors
 projects/micrograd/graph.png
+projects/makemore/*.png
 .env
