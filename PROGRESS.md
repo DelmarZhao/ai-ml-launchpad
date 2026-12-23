@@ -3,7 +3,7 @@
 > **How to use this file:** Check off `- [x]` as you finish each stage, external resource, project, or interview drill. When returning after days away, jump straight to **"Current Bookmark"** below.  
 > **Concepts & Glossary:** Check **[docs/concepts_and_faq.md](docs/concepts_and_faq.md)** for deeper *"why does this work?"* Q&As and **[docs/math_and_ml_glossary.md](docs/math_and_ml_glossary.md)** for a topic-organized math/API cheat sheet.
 
-- **Current Bookmark:** `Stage 1 -> Karpathy Zero to Hero Ep. 2–4 (makemore)`
+- **Current Bookmark:** `Stage 1 -> Karpathy Zero to Hero Ep. 3 (makemore Part 2: MLP)`
 - **Target Hardware:** Windows + NVIDIA RTX 5070 Ti (16 GB VRAM)
 - **Primary Pivot:** AI Engineer / Applied MLE (Milestone 1) -> Music/Audio Capstone Paper (Milestone 2)
 
@@ -25,7 +25,8 @@
 
 ## Stage 1: Python/PyTorch Muscle & Applied Tabular MLE
 - [x] **Karpathy Ep. 1 (`micrograd`):** Watch *Neural Networks: Zero to Hero* Ep. 1 -> close video -> rebuild a scalar autograd engine in Python yourself
-- [ ] **Karpathy Ep. 2–4 (`makemore`):** Character bigram -> MLP -> Activations, Gradients & BatchNorm (implement along the way without copy-pasting)
+- [x] **Karpathy Ep. 2 (`makemore` Part 1 — Bigram):** Count-based bigram model (`bigram.py`, NLL `2.4544`) + 1-layer neural-net bigram (`bigram_nn.py`, converged `3.7686 -> 2.4900`)
+- [ ] **Karpathy Ep. 3–4 (`makemore` MLP & Diagnostics):** Character MLP with learned embeddings -> Activations, Gradients & BatchNorm (implement along the way without copy-pasting)
 - [ ] **Tabular Data Refresher:** Complete Kaggle Learn *Pandas* + *Intermediate ML* (or fast.ai Tabular lesson)
 - [ ] **Project #1 (Un-spoonfed):** Real messy tabular dataset in Python (`pandas` cleaning -> leak-free time/group split -> tree baseline vs. PyTorch MLP -> ROC-AUC & calibration plot)
 - [ ] **Interview Drill (Stage 1):** Complete Stage 1 items & mock debugging drill in [docs/interview_prep_tracker.md](docs/interview_prep_tracker.md)
@@ -63,3 +64,4 @@
 | 2026-12-09 | Completed Notebook 01 (all 4 `TODO`s: cosine similarity, `X @ W + b` batch shapes, gradient descent, stable softmax) | Next: Phase 1 -> Notebook 02 (`02_pytorch_autograd_and_mlp.ipynb`) |
 | 2026-12-10 | Completed Notebook 02 (`76.37%` val accuracy, `0.513` log-loss); created `docs/concepts_and_faq.md` & `docs/math_and_ml_glossary.md` | Restructured curriculum around Karpathy *Zero to Hero*, tabular `pandas`/ML, un-spoonfed AI Engineering (RAG + Evals), and Audio Capstone; Next: Stage 1 (Karpathy Ep. 1 `micrograd`) |
 | 2026-12-20 | Completed Karpathy Ep. 1 (`micrograd`: `engine.py` verified `<1e-9` vs PyTorch, `nn.py`, 200-step `train.py` loss `0.0018`); pushed public GitHub repo; initialized `projects/makemore/` | Next: Karpathy Ep. 2 (`projects/makemore/bigram.py`) |
+| 2026-12-23 | Completed Karpathy Ep. 2 (`makemore` Part 1: `bigram.py` NLL `2.4544`, `bigram_nn.py` converged `3.7686 -> 2.4900`); updated `docs/concepts_and_faq.md` (#21–27) & `docs/math_and_ml_glossary.md` | Next: Karpathy Ep. 3 (`makemore` Part 2: MLP) |

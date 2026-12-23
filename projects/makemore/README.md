@@ -5,7 +5,8 @@
 ## File Layout
 - `names.txt` — Dataset (32,033 names, already downloaded).
 - `viz.py` — `plot_bigram_counts(N, itos)` helper that saves `bigram_counts.png` for viewing in VS Code.
-- `bigram.py` — *(Your file for Ep. 2)* Read `names.txt`, build `stoi`/`itos` and count matrix `N`, plot with `viz.py`, normalize to probabilities `P`, sample with `torch.multinomial`, and later add negative log-likelihood + the neural-net version.
+- `bigram.py` — *(Your file for Ep. 2 Part 1)* Count-based bigram model: build `stoi`/`itos` and count matrix `N`, plot with `viz.py`, normalize to `P`, sample with `torch.multinomial`, and compute NLL (`~2.4544`).
+- `bigram_nn.py` — *(Your file for Ep. 2 Part 2)* Neural-network bigram model trained via gradient descent with `F.one_hot` and vectorized NLL loss.
 - *(Later episodes: `mlp.py`, `wavenet.py`, etc. in this same folder.)*
 
 ## Suggested Imports for `bigram.py`

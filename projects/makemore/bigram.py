@@ -31,7 +31,7 @@ if __name__ == "__main__":
     #plot_bigram_counts(N, itos)
 
     # TODO: normalize rows of N into probability matrix P
-    P = N.float()
+    P = (N + 1).float() #smooth model with n+1 to prevent infinite loss on 0 counts
     P /= P.sum(1, keepdim=True)
     
     # TODO: sample names using torch.Generator().manual_seed(2147483647) and torch.multinomial
@@ -48,3 +48,17 @@ if __name__ == "__main__":
 
         print("".join(out))
     
+    # compute negative log loss
+    log_likelihood = 0
+    n = 0
+
+    for w in words:
+        w = ["."] + list(w) + ["."]
+        for c1, c2 in zip(w, w[1:]):
+            i1, i2 = stoi[c1], stoi[c2]
+            log_likelihood += torch.log(P[i1, i2])
+            n += 1
+    
+    nll = -log_likelihood
+    print(f'{nll/n:.4f}')
+

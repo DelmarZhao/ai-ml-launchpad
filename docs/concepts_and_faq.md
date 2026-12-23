@@ -229,3 +229,110 @@ Every training dataset mixes **true signal** with **irreducible random noise** (
 *(Standard fixes: **Early Stopping** at the `Val Loss` minimum, **Weight Decay / Dropout**, or **more training data**. Also note that probabilistic `0/1` outcomes impose a **Bayes accuracy ceiling** below 100% that even an oracle cannot beat.)*
 
 </details>
+
+---
+
+## Makemore Part 1: Bigram Language Model (Karpathy Ep. 2)
+*Source: [projects/makemore/bigram.py](../projects/makemore/bigram.py) &amp; [projects/makemore/bigram_nn.py](../projects/makemore/bigram_nn.py)*
+
+<details>
+<summary><strong>21. Why does <code>plt.text(j, i, ...)</code> swap <code>i</code> and <code>j</code> relative to <code>N[i, j]</code>?</strong></summary>
+
+Matrix indexing and Matplotlib text placement use opposite coordinate orders:
+- **Matrix indexing <code>N[i, j]</code> (and <code>plt.imshow(N)</code>):** Uses <code>(row, col) = (y, x)</code>—<code>i</code> moves vertically **down** rows, and <code>j</code> moves horizontally **right** across columns.
+- **<code>plt.text(x, y, label)</code>:** Uses Cartesian <code>(x, y)</code>—horizontal position first (<code>j</code>), vertical position second (<code>i</code>).
+
+Passing <code>(i, j)</code> into <code>plt.text</code> transposes all labels across the diagonal (for example, stamping <code>"ab"</code> onto <code>"ba"</code>'s square).
+
+</details>
+
+<details>
+<summary><strong>22. Why is <code>keepdim=True</code> critical when normalizing rows (and why did buggy bigram columns still sum to <code>1.0</code>)?</strong></summary>
+
+Suppose <code>P</code> has shape <code>(27, 27)</code> and you normalize each row to sum to <code>1.0</code>:
+- **With <code>keepdim=True</code>:** <code>P.sum(1, keepdim=True)</code> has shape <code>(27, 1)</code>. Right-aligned broadcasting stretches the <code>1</code> across columns, so row <code>i</code> is divided by **row <code>i</code>'s own sum**.
+- **With <code>keepdim=False</code> (silent bug):** <code>P.sum(1)</code> has shape <code>(27,)</code>. Right-aligned broadcasting treats it as <code>(1, 27)</code> and stretches it **down rows**, dividing **column <code>j</code> by row <code>j</code>'s sum**!
+
+On a general matrix like <code>[[1, 2], [3, 4]]</code> (<code>row_sums = [3, 7]</code>, <code>col_sums = [4, 6]</code>), dividing column 0 by <code>3</code> gives <code>[1/3, 3/3]</code> (sum <code>1.33</code>) and column 1 by <code>7</code> gives <code>[2/7, 4/7]</code> (sum <code>0.86</code>)—**neither** rows nor columns sum to <code>1.0</code>.
+
+**Why did columns still sum to <code>1.0</code> on a bigram count matrix <code>N</code>?**  
+Because every word is wrapped with the same boundary token (<code>['.'] + list(word) + ['.']</code>):
+- Every interior letter entered as the 2nd char of one bigram is immediately exited as the 1st char of the next bigram.
+- The boundary token <code>'.'</code> starts every word once (row 0) and ends every word once (column 0).
+
+That graph-flow balance forces <code>sum(row i) == sum(col i)</code> for every token <code>i</code>, so dividing column <code>j</code> by row <code>j</code>'s sum *coincidentally* normalizes every column to <code>1.0</code>. Always double-check both <code>P[0].sum()</code> and <code>P[:, 0].sum()</code> when normalizing asymmetric matrices.
+
+</details>
+
+<details>
+<summary><strong>23. Why minimize Negative Log-Likelihood (<code>-mean(log(p))</code>) instead of maximizing raw Likelihood (<code>prod(p)</code>)?</strong></summary>
+
+1. **Prevents float underflow:** The joint likelihood of <code>N</code> bigrams is the product $p_1 \cdot p_2 \cdots p_N$. Even if every probability were <code>0.5</code>, $0.5^{228,146} \approx 10^{-68,679}$ collapses straight to <code>0.0</code> in floating point. Taking <code>log</code> turns products into sums: $\sum \log(p_i)$, keeping numbers safely centered near <code>-2.45</code>.
+2. **Same optimal weights:** Because $\log(x)$ is strictly increasing, maximizing $\log(\text{likelihood})$ yields the exact same optimal parameters as maximizing raw likelihood. Negating it turns *"maximize"* into *"minimize"* for gradient descent.
+3. **Cleaner gradients:** The derivative of a sum is simply the sum of per-example derivatives (avoiding a giant product rule), and <code>log</code> cancels cleanly with <code>exp</code> inside Softmax.
+
+</details>
+
+<details>
+<summary><strong>24. What is a <code>0D</code> tensor, and why are Python loops over scalar tensors slow?</strong></summary>
+
+<code>0D</code> (zero-dimensional) means a single scalar wrapped in a PyTorch <code>Tensor</code> with shape <code>()</code>—for example, indexing one element <code>P[i, j]</code> returns <code>tensor(0.1376)</code> (use <code>.item()</code> to unwrap a plain Python float).
+
+The tensor rank ladder:
+- **<code>0D ()</code>:** scalar (`tensor(0.1376)`)
+- **<code>1D (27,)</code>:** vector (one row `P[0]`)
+- **<code>2D (27, 27)</code>:** matrix (entire count/probability table)
+- **<code>3D (B, T, C)</code>:** batch of sequences (used in Transformers)
+
+Calling <code>torch.log(P[i, j])</code> inside a Python loop over 228,146 bigrams pays a Python-to-C++ dispatch overhead on *every single scalar*. Vectorizing inputs into 1D tensors pays that dispatch cost once and finishes in milliseconds.
+
+</details>
+
+<details>
+<summary><strong>25. Why is <code>F.one_hot(xs, V).float() @ W</code> identical to indexing rows <code>W[xs]</code>?</strong></summary>
+
+Consider a 3-token vocabulary (<code>0='.'</code>, <code>1='a'</code>, <code>2='b'</code>) and 2 input indices <code>xs = [2, 0]</code>:
+
+```text
+W (3 x 3):
+  row 0 ('.'): [10, 20, 30]
+  row 1 ('a'): [40, 50, 60]
+  row 2 ('b'): [70, 80, 90]
+
+xenc = F.one_hot([2, 0], 3)  ->  shape (2, 3):
+  example 0: [0, 0, 1]
+  example 1: [1, 0, 0]
+```
+
+Multiplying <code>xenc @ W</code> (<code>(2, 3) @ (3, 3) -> (2, 3)</code>):
+- Row 0 dots <code>[0, 0, 1]</code> with each column of <code>W</code>: zeros wipe out rows 0 and 1, leaving <code>[70, 80, 90]</code> = **<code>W[2]</code>**.
+- Row 1 dots <code>[1, 0, 0]</code> with each column of <code>W</code>: leaving <code>[10, 20, 30]</code> = **<code>W[0]</code>**.
+
+In large-vocabulary models (for example, 50,000 tokens), multiplying by 49,999 zeros wastes massive compute—so neural networks skip <code>F.one_hot</code> and index embedding tables directly via <code>C[X]</code>, producing the exact same math and gradients.
+
+</details>
+
+<details>
+<summary><strong>26. How does L2 regularization (<code>reg * (W**2).mean()</code>) act like count smoothing (<code>N + k</code>)?</strong></summary>
+
+When raw logits <code>W</code> are converted to "fake counts" via <code>counts = W.exp()</code>, setting every weight in <code>W</code> to <code>0.0</code> gives <code>exp(0) = 1.0</code> everywhere—which normalizes to a **uniform <code>1/V</code> probability distribution**.
+
+Inside <code>loss = NLL + reg * (W**2).mean()</code>, two forces compete:
+- **NLL** pushes weights away from <code>0</code> to match the spiky empirical counts in the training data.
+- **<code>reg * (W**2).mean()</code>** acts like a spring pulling every weight back toward <code>0.0</code> (uniform).
+
+| Setting | Count Table: <code>(N + k) / sum</code> | Neural Net: <code>NLL + reg * (W**2).mean()</code> |
+| :--- | :--- | :--- |
+| **Off** (`k = 0` / `reg = 0`) | Spiky raw counts (unseen bigrams = `0%`) | `W` grows freely (unseen bigrams `-> -∞`) |
+| **Small** (`N + 1` / `reg = 0.01`) | Gentle smoothing; unseen bigrams get tiny non-zero prob | Weights stay modest; unseen bigrams stay slightly `> 0` |
+| **Huge** (`N + 1e6` / `reg = 100`) | Fake counts drown out data -> **uniform `1/V`** | Springs crush all `W -> 0` -> `exp(0) = 1` -> **uniform `1/V`** |
+
+</details>
+
+<details>
+<summary><strong>27. Special tokens in <code>vocab</code> &amp; verifying models across PyTorch versions</strong></summary>
+
+- **Keep special tokens at a fixed index in <code>vocab</code>:** Prepending the start/end boundary token (for example, <code>vocab = ["."] + sorted(chars)</code>) keeps <code>vocab</code> as a single source of truth where <code>vocab[i] == itos[i]</code>, avoiding offset bugs (like forgetting <code>i + 1</code> or appending <code>"."</code> at index 26 while mapping <code>stoi["."] = 0</code>).
+- **Verify deterministic math, not random sample strings:** Internal RNG implementations (such as CPU <code>torch.multinomial</code>) can change between PyTorch 1.x and 2.x even with the exact same <code>manual_seed</code>. Always verify correctness using **row sums, tensor shapes, and Negative Log-Likelihood** (for example, the <code>names.txt</code> bigram baseline hits <code>2.4544</code> with <code>N + 1</code> smoothing across PyTorch versions).
+
+</details>
