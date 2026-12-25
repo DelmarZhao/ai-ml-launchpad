@@ -336,3 +336,102 @@ Inside <code>loss = NLL + reg * (W**2).mean()</code>, two forces compete:
 - **Verify deterministic math, not random sample strings:** Internal RNG implementations (such as CPU <code>torch.multinomial</code>) can change between PyTorch 1.x and 2.x even with the exact same <code>manual_seed</code>. Always verify correctness using **row sums, tensor shapes, and Negative Log-Likelihood** (for example, the <code>names.txt</code> bigram baseline hits <code>2.4544</code> with <code>N + 1</code> smoothing across PyTorch versions).
 
 </details>
+
+---
+
+## Makemore Part 2: Character MLP (Karpathy Ep. 3)
+*Source: [projects/makemore/mlp.py](../projects/makemore/mlp.py)*
+
+<details>
+<summary><strong>28. How does integer-tensor indexing <code>C[X]</code> work when <code>X</code> and <code>C</code> have different shapes?</strong></summary>
+
+Think of embedding table <code>C</code> (shape <code>(V, D)</code>, e.g. <code>(27, 2)</code>) as a <strong><code>V</code>-row dictionary</strong> mapping each token ID to a length-<code>D</code> vector, and <code>X</code> as a grid of integer lookup keys (<code>0..V-1</code>).
+
+**The PyTorch rule:** replace **every integer <code>k</code> inside <code>X</code>** with row vector <code>C[k]</code>. The output shape is always <code>X.shape + C.shape[1:]</code>—<code>X</code>'s dimensions do not need to match <code>C</code> at all:
+- <code>X</code> shape <code>()</code> (one index <code>5</code>) -> <code>C[X]</code> shape <code>(2,)</code>
+- <code>X</code> shape <code>(3,)</code> (one context window) -> <code>C[X]</code> shape <code>(3, 2)</code>
+- <code>X</code> shape <code>(2, 3)</code> (batch of 2 windows) -> <code>C[X]</code> shape <code>(2, 3, 2)</code>
+
+```text
+X = [[0, 0,  5],     C[X] = [[C[0], C[0],  C[5]],     shape (2, 3, 2)
+     [0, 5, 13]]             [C[0], C[5], C[13]]]
+```
+
+Then <code>C[X].view(-1, block_size * emb_dim)</code> flattens each window's embeddings side-by-side into shape <code>(2, 6)</code> so the first linear layer can multiply all context characters together.
+
+</details>
+
+<details>
+<summary><strong>29. What does <code>dim</code> do in <code>F.softmax(logits, dim=...)</code>, and why use <code>dim=-1</code>?</strong></summary>
+
+<code>dim</code> specifies <strong>which axis must sum to <code>1.0</code></strong>. Picture a batch of <code>3</code> examples predicting <code>4</code> classes (shape <code>(3, 4)</code>):
+
+```text
+               class 0   class 1   class 2   class 3
+example 0:   [   .         .         .         .    ]  --> dim=1: each ROW sums to 1.0 (RIGHT)
+example 1:   [   .         .         .         .    ]
+example 2:   [   .         .         .         .    ]
+                 |
+                 v
+         dim=0: each COLUMN sums to 1.0 (WRONG -- mixes separate examples!)
+```
+
+On a single-row tensor <code>(1, 27)</code> during sampling, <code>dim=0</code> divides every element by itself and produces all <code>1.0</code>s!
+
+**Shortcut:** In PyTorch, vocabulary/class logits almost always live on the **last axis**. Using <code>F.softmax(logits, dim=-1)</code> works cleanly across <code>1D (27,)</code>, <code>2D (B, 27)</code>, and <code>3D (B, T, V)</code> tensors alike.
+
+</details>
+
+<details>
+<summary><strong>30. How does an LR Range Test work, and why can step-0 loss start at <code>~20</code> instead of <code>ln(27) ≈ 3.30</code>?</strong></summary>
+
+An **LR Range Test** sweeps learning rates exponentially (<code>lre = linspace(-3, 0, 1000)</code>, <code>lrs = 10 ** lre</code>, from <code>0.001</code> to <code>1.0</code>), taking 1 mini-batch step per LR and plotting <code>log10(lr)</code> vs. loss:
+- Because <code>lre</code> steps linearly, the x-axis is proportional to step count—so the visual slope is literally <strong><code>Δloss / step</code></strong>.
+- You look for the **steepest clean downward slope / tightest valley** safely left of where loss spikes upward (typically <code>~0.1</code> for small MLPs).
+- **Always discard the swept weights afterward:** by the end (<code>lr = 1.0</code>), the model is diverged/wrecked, so real training starts fresh from newly initialized weights.
+
+**Why step-0 loss can be <code>~20</code> instead of <code>~3.30</code>:**
+- Uniform guessing over <code>V = 27</code> tokens gives <code>-ln(1/27) = ln(27) ≈ 3.2958</code>.
+- With unscaled <code>W2 = torch.randn((100, 27))</code>, dotting <code>100</code> random terms sums their variances to <code>100</code> (logit std <code>= sqrt(100) = 10</code>), producing wild random logits from <code>-20</code> to <code>+20</code>. Softmax amplifies those wrong extreme guesses into <code>~20</code> cross-entropy loss, making even small LRs drop rapidly early on. *(Scaling down output weights at initialization keeps step-0 loss cleanly near <code>ln(V)</code>.)*
+
+</details>
+
+<details>
+<summary><strong>31. How can a model overfit the <code>dev</code> or <code>test</code> split if weights are never updated on them?</strong></summary>
+
+Because gradient descent isn't the only optimizer—**the human tuning loop is an outer optimizer**.
+
+Every time you tweak a hyperparameter (<code>emb_dim</code>, <code>hidden_dim</code>, <code>lr</code>, seed, layer count), evaluate on the same <code>dev</code> set, and keep the change only when <code>dev_loss</code> improves, random luck that happens to favor <code>dev</code> gets selected and baked in. Over many iterations, <code>dev_loss</code> becomes optimistically biased.
+
+- **Train (80%):** Optimized by **SGD** (learns weights).
+- **Dev (10%):** Optimized by **you** (selects hyperparameters and architecture).
+- **Test (10%):** Checked **once at the very end** for an unbiased estimate of unseen real-world performance.
+
+</details>
+
+<details>
+<summary><strong>32. How do <code>logits</code>, <code>Softmax</code>, <code>log_probs</code>, <code>NLL</code>, and <code>F.cross_entropy</code> fit together (plus LogSumExp)?</strong></summary>
+
+```text
+raw logits z   --(Softmax)-->   probabilities p   --(NLL: -ln(p_true))-->   loss
+      \__________________ F.cross_entropy(logits, y) _____________________/
+```
+
+- **<code>logits</code>:** Raw unbounded scores (<code>-∞, +∞</code>) from the final linear layer ("unnormalized log-counts").
+- **<code>log_probs</code> (<code>log(p)</code>):** "Surprise scores" (<code>100% -> 0.0</code>, <code>10% -> -2.3</code>, <code>1% -> -4.6</code>). Useful both to score multi-token sequences by *adding* instead of underflowing products, and inside loss functions to skip the wasteful <code>exp -> divide -> log</code> round-trip (where tiny probabilities can round to <code>0.0</code> and crash <code>log(0)</code>).
+- **Why Softmax is used:** Training *through* Softmax calibrates the outputs to real probabilities; <code>e^z</code> is strictly positive, smooth, shift-invariant, and cancels with <code>ln</code> in Cross-Entropy into the clean gradient <code>p - y_true</code>. *(Differentiable alternatives like Sparsemax/Entmax exist when exact zeros are wanted.)*
+- **Stable <code>log(total)</code> (LogSumExp) by factoring:** To compute <code>log(e^1000 + e^1001)</code> without overflowing <code>e^1001</code>, factor out the max term:
+  1. <code>[LOG]</code> Subtract <code>max = 1001</code> -> <code>[-1, 0]</code> (same as dividing normal counts by <code>e^1001</code>).
+  2. <code>[NORMAL]</code> Exponentiate and sum -> <code>e^-1 + e^0 = 1.368</code> (guaranteed <code><= 1</code> per term, never overflows).
+  3. <code>[LOG]</code> Take <code>log(1.368) = 0.313</code>.
+  4. <code>[LOG]</code> Add <code>1001</code> back -> <code>log(total) = 1001.313</code>. Subtracting <code>log(total)</code> from the original logits yields exact <code>log_probs = [-1.313, -0.313]</code>.
+
+</details>
+
+<details>
+<summary><strong>33. Why can a small MLP run faster on CPU than on a GPU?</strong></summary>
+
+1. PyTorch keeps tensors on **CPU by default** unless you explicitly call <code>.to("cuda")</code> on both data and parameters.
+2. For small models and batches (for example, <code>(32, 6) @ (6, 100)</code> with ~3,500 parameters), CUDA kernel-launch overhead and data transfer cost more time than multiplying directly out of CPU L1 cache. GPUs dominate once matrix dimensions, batch sizes, or layer counts become large (such as Transformers or Audio CNNs).
+
+</details>

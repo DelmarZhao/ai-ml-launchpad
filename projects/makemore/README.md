@@ -4,10 +4,11 @@
 
 ## File Layout
 - `names.txt` — Dataset (32,033 names, already downloaded).
-- `viz.py` — `plot_bigram_counts(N, itos)` helper that saves `bigram_counts.png` for viewing in VS Code.
+- `viz.py` — Headless Matplotlib helpers saving PNGs into `projects/makemore/` for VS Code: `plot_bigram_counts`, `plot_lr_sweep`, `plot_loss_curve`, and `plot_embeddings_2d`.
 - `bigram.py` — *(Your file for Ep. 2 Part 1)* Count-based bigram model: build `stoi`/`itos` and count matrix `N`, plot with `viz.py`, normalize to `P`, sample with `torch.multinomial`, and compute NLL (`~2.4544`).
 - `bigram_nn.py` — *(Your file for Ep. 2 Part 2)* Neural-network bigram model trained via gradient descent with `F.one_hot` and vectorized NLL loss.
-- *(Later episodes: `mlp.py`, `wavenet.py`, etc. in this same folder.)*
+- `mlp.py` — *(Your file for Ep. 3)* Bengio-style character MLP with learned embeddings, train/dev/test splits, `F.cross_entropy`, mini-batch SGD, and LR sweep/decay.
+- *(Later episodes: `mlp_bn.py`, `wavenet.py`, etc. in this same folder.)*
 
 ## Suggested Imports for `bigram.py`
 ```python
