@@ -3,7 +3,7 @@
 > **How to use this file:** Check off `- [x]` as you finish each stage, external resource, project, or interview drill. When returning after days away, jump straight to **"Current Bookmark"** below.  
 > **Concepts & Glossary:** Check **[docs/concepts_and_faq.md](docs/concepts_and_faq.md)** for deeper *"why does this work?"* Q&As and **[docs/math_and_ml_glossary.md](docs/math_and_ml_glossary.md)** for a topic-organized math/API cheat sheet.
 
-- **Current Bookmark:** `Stage 1 -> Karpathy Zero to Hero Ep. 4 (makemore Part 3: Activations, Gradients & BatchNorm)`
+- **Current Bookmark:** `Stage 1 -> Tabular Data Refresher & Project #1 (Applied Tabular MLE)`
 - **Target Hardware:** Windows + NVIDIA RTX 5070 Ti (16 GB VRAM)
 - **Primary Pivot:** AI Engineer / Applied MLE (Milestone 1) -> Music/Audio Capstone Paper (Milestone 2)
 
@@ -27,7 +27,7 @@
 - [x] **Karpathy Ep. 1 (`micrograd`):** Watch *Neural Networks: Zero to Hero* Ep. 1 -> close video -> rebuild a scalar autograd engine in Python yourself
 - [x] **Karpathy Ep. 2 (`makemore` Part 1 — Bigram):** Count-based bigram model (`bigram.py`, NLL `2.4544`) + 1-layer neural-net bigram (`bigram_nn.py`, converged `3.7686 -> 2.4900`)
 - [x] **Karpathy Ep. 3 (`makemore` Part 2 — MLP):** Bengio character MLP (`mlp.py`, `block_size=5`, `emb_dim=10`, `200` hidden) — hit **`dev_loss = 2.1138`** (`train = 2.0499`)
-- [ ] **Karpathy Ep. 4 (`makemore` Part 3 — Diagnostics & BatchNorm):** Activations, gradients, Kaiming init & BatchNorm (implement along the way without copy-pasting)
+- [x] **Karpathy Ep. 4 (`makemore` Part 3 — Diagnostics & BatchNorm):** Manual Kaiming + BatchNorm (`mlp_bn.py`, `val = 2.1067`, `train = 2.0672`) + PyTorch-ified 6-layer MLP (`layers.py`, `mlp_pytorchified.py`) with activation/gradient/update-ratio diagnostics
 - [ ] **Tabular Data Refresher:** Complete Kaggle Learn *Pandas* + *Intermediate ML* (or fast.ai Tabular lesson)
 - [ ] **Project #1 (Un-spoonfed):** Real messy tabular dataset in Python (`pandas` cleaning -> leak-free time/group split -> tree baseline vs. PyTorch MLP -> ROC-AUC & calibration plot)
 - [ ] **Interview Drill (Stage 1):** Complete Stage 1 items & mock debugging drill in [docs/interview_prep_tracker.md](docs/interview_prep_tracker.md)
@@ -67,3 +67,4 @@
 | 2026-12-20 | Completed Karpathy Ep. 1 (`micrograd`: `engine.py` verified `<1e-9` vs PyTorch, `nn.py`, 200-step `train.py` loss `0.0018`); pushed public GitHub repo; initialized `projects/makemore/` | Next: Karpathy Ep. 2 (`projects/makemore/bigram.py`) |
 | 2026-12-23 | Completed Karpathy Ep. 2 (`makemore` Part 1: `bigram.py` NLL `2.4544`, `bigram_nn.py` converged `3.7686 -> 2.4900`); updated `docs/concepts_and_faq.md` (#21–27) & `docs/math_and_ml_glossary.md` | Next: Karpathy Ep. 3 (`makemore` Part 2: MLP) |
 | 2026-12-25 | Completed Karpathy Ep. 3 (`makemore` Part 2: `mlp.py` hit `dev_loss 2.1138`, `train_loss 2.0499`, names e.g. `azria`, `danilo`, `sailor`, `zayden`, `rylen`); updated `docs/concepts_and_faq.md` (#28–33) & `docs/math_and_ml_glossary.md` | Next: Karpathy Ep. 4 (`makemore` Part 3: Activations, Gradients & BatchNorm) |
+| 2026-12-27 | Completed Karpathy Ep. 4 (`makemore` Part 3: `mlp_bn.py` hit `val 2.1067` / `train 2.0672`; PyTorch-ified `layers.py` + `mlp_pytorchified.py` + `viz.py` layer diagnostics) | Next: Stage 1 -> Tabular Data Refresher & Project #1 (Applied Tabular MLE) |
