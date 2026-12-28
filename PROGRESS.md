@@ -3,7 +3,9 @@
 > **How to use this file:** Check off `- [x]` as you finish each stage, external resource, project, or interview drill. When returning after days away, jump straight to **"Current Bookmark"** below.  
 > **Concepts & Glossary:** Check **[docs/concepts_and_faq.md](docs/concepts_and_faq.md)** for deeper *"why does this work?"* Q&As and **[docs/math_and_ml_glossary.md](docs/math_and_ml_glossary.md)** for a topic-organized math/API cheat sheet.
 
-- **Current Bookmark:** `Stage 1 -> Tabular Data Refresher & Project #1 (Applied Tabular MLE)`
+> **Track A Plan:** See **[docs/track_a_music_ai_plan.md](docs/track_a_music_ai_plan.md)** for the end-to-end Music & Audio AI blueprint connecting Project #1 and the Stage 4 Capstone.
+
+- **Current Bookmark:** `Stage 1 -> Project #1: Long-Tail Music Discovery Recommender (projects/music_discovery/SPEC.md)`
 - **Target Hardware:** Windows + NVIDIA RTX 5070 Ti (16 GB VRAM)
 - **Primary Pivot:** AI Engineer / Applied MLE (Milestone 1) -> Music/Audio Capstone Paper (Milestone 2)
 
@@ -28,8 +30,8 @@
 - [x] **Karpathy Ep. 2 (`makemore` Part 1 — Bigram):** Count-based bigram model (`bigram.py`, NLL `2.4544`) + 1-layer neural-net bigram (`bigram_nn.py`, converged `3.7686 -> 2.4900`)
 - [x] **Karpathy Ep. 3 (`makemore` Part 2 — MLP):** Bengio character MLP (`mlp.py`, `block_size=5`, `emb_dim=10`, `200` hidden) — hit **`dev_loss = 2.1138`** (`train = 2.0499`)
 - [x] **Karpathy Ep. 4 (`makemore` Part 3 — Diagnostics & BatchNorm):** Manual Kaiming + BatchNorm (`mlp_bn.py`, `val = 2.1067`, `train = 2.0672`) + PyTorch-ified 6-layer MLP (`layers.py`, `mlp_pytorchified.py`) with activation/gradient/update-ratio diagnostics
-- [ ] **Tabular Data Refresher:** Complete Kaggle Learn *Pandas* + *Intermediate ML* (or fast.ai Tabular lesson)
-- [ ] **Project #1 (Un-spoonfed):** Real messy tabular dataset in Python (`pandas` cleaning -> leak-free time/group split -> tree baseline vs. PyTorch MLP -> ROC-AUC & calibration plot)
+- [ ] **Optional Warm-Up (`pandas` / PyTorch `nn.Module`):** Skim Kaggle *Pandas* (optional—or learn on the fly during Project #1) + optionally watch Karpathy **Ep. 6 (*WaveNet*)** & **Ep. 7 (*GPT*)** for `torch.nn.Module`, residual connections, `LayerNorm`, `Dropout`, and `AdamW`
+- [ ] **Project #1 (Un-spoonfed):** [projects/music_discovery/SPEC.md](projects/music_discovery/SPEC.md) ([GUIDE.md](projects/music_discovery/GUIDE.md)) — Long-Tail ("Nugu") Music Discovery Recommender on ListenBrainz Parquet (chronological split, zero-repeat discovery, classical co-occurrence vs. LogQ-debiased Two-Tower PyTorch net, overall & tail `Recall@10` / `NDCG@10` / `MRR`)
 - [ ] **Interview Drill (Stage 1):** Complete Stage 1 items & mock debugging drill in [docs/interview_prep_tracker.md](docs/interview_prep_tracker.md)
 
 ---
@@ -52,7 +54,7 @@
 ## Stage 4: Music & Audio AI Capstone *(Milestone 2 Target)*
 - [ ] **Audio Foundations:** Build `AudioCNN` in [06_audio_spectrograms_and_music_classifier.ipynb](notebooks/06_audio_spectrograms_and_music_classifier.ipynb) and train on a real music dataset (`FMA-small` / `GTZAN` / `ESC-50`)
 - [ ] **Review Capstone Pitch:** [docs/capstone_paper_pitch.md](docs/capstone_paper_pitch.md)
-- [ ] **Independent Capstone:** Build [07_capstone_neural_playlist_transitions.ipynb](notebooks/07_capstone_neural_playlist_transitions.ipynb) (`FMA-small` pipeline, 2017 DSP baseline, twin-tower `NeuralTransitionScorer`, TSP sequencer evaluation)
+- [ ] **Independent Capstone:** Build **Neural Mashup Compatibility (`Vocal A + Instrumental B`)** per [docs/capstone_paper_pitch.md](docs/capstone_paper_pitch.md) (`FMA-small` + local Demucs + anti-bleed augs, classical BPM/Camelot-key/Chroma baseline, `MUSDB18`/`MoisesDB` clean-stem eval + blind A/B test; Playlist Transitions in `07` as fallback)
 - [ ] **Write-Up & Mock Interviews:** Draft arXiv-style paper & complete Track B mocks in [docs/interview_prep_tracker.md](docs/interview_prep_tracker.md)
 
 ---
@@ -67,4 +69,5 @@
 | 2026-12-20 | Completed Karpathy Ep. 1 (`micrograd`: `engine.py` verified `<1e-9` vs PyTorch, `nn.py`, 200-step `train.py` loss `0.0018`); pushed public GitHub repo; initialized `projects/makemore/` | Next: Karpathy Ep. 2 (`projects/makemore/bigram.py`) |
 | 2026-12-23 | Completed Karpathy Ep. 2 (`makemore` Part 1: `bigram.py` NLL `2.4544`, `bigram_nn.py` converged `3.7686 -> 2.4900`); updated `docs/concepts_and_faq.md` (#21–27) & `docs/math_and_ml_glossary.md` | Next: Karpathy Ep. 3 (`makemore` Part 2: MLP) |
 | 2026-12-25 | Completed Karpathy Ep. 3 (`makemore` Part 2: `mlp.py` hit `dev_loss 2.1138`, `train_loss 2.0499`, names e.g. `azria`, `danilo`, `sailor`, `zayden`, `rylen`); updated `docs/concepts_and_faq.md` (#28–33) & `docs/math_and_ml_glossary.md` | Next: Karpathy Ep. 4 (`makemore` Part 3: Activations, Gradients & BatchNorm) |
-| 2026-12-27 | Completed Karpathy Ep. 4 (`makemore` Part 3: `mlp_bn.py` hit `val 2.1067` / `train 2.0672`; PyTorch-ified `layers.py` + `mlp_pytorchified.py` + `viz.py` layer diagnostics) | Next: Stage 1 -> Tabular Data Refresher & Project #1 (Applied Tabular MLE) |
+| 2026-12-27 | Completed Karpathy Ep. 4 (`makemore` Part 3: `mlp_bn.py` hit `val 2.1067` / `train 2.0672`; PyTorch-ified `layers.py` + `mlp_pytorchified.py` + `viz.py` layer diagnostics) | Next: Stage 1 -> Project #1 (`projects/music_discovery/SPEC.md`) |
+| 2026-12-27 | Locked in **Track A (Music & Audio AI)**: wrote `docs/track_a_music_ai_plan.md`, `projects/music_discovery/SPEC.md`, and updated `docs/capstone_paper_pitch.md` (Neural Mashup Compatibility) | Next: Optionally watch Karpathy Ep. 6–7, then start Milestone 1 of Project #1 |

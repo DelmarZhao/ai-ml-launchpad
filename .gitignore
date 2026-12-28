@@ -7,4 +7,6 @@ __pycache__/
 *.safetensors
 projects/micrograd/graph.png
 projects/makemore/*.png
+projects/music_discovery/data/
+projects/music_discovery/*.png
 .env
