@@ -435,3 +435,84 @@ raw logits z   --(Softmax)-->   probabilities p   --(NLL: -ln(p_true))-->   loss
 2. For small models and batches (for example, <code>(32, 6) @ (6, 100)</code> with ~3,500 parameters), CUDA kernel-launch overhead and data transfer cost more time than multiplying directly out of CPU L1 cache. GPUs dominate once matrix dimensions, batch sizes, or layer counts become large (such as Transformers or Audio CNNs).
 
 </details>
+
+---
+
+## Project #1: Long-Tail Music Discovery & RecSys Fundamentals
+*Source: [projects/music_discovery/SPEC.md](../projects/music_discovery/SPEC.md) · [GUIDE.md](../projects/music_discovery/GUIDE.md)*
+
+<details>
+<summary><strong>34. What is k-core filtering, why doesn't it erase niche ("long-tail") items, and how do real production systems handle rare items?</strong></summary>
+
+**Iterative `k`-core pruning** repeatedly drops users with fewer than `k` interactions and items with fewer than `k` unique users—in a loop until nothing else drops (because removing one rare item can push a user below `k`, and vice versa).
+
+- **Why it does not erase real niche ("long-tail") items:** There is a big gap between **unlearnable 1-listener noise** and **niche discovery items**.
+  - An artist played by only **1 person** (typos, random uploads, one-off plays) has zero cross-user overlap, so a behavioral model can never learn who else would like it—its row in `nn.Embedding` is dead weight.
+  - A lesser-known or indie artist with **10–80 unique listeners** (compared to 1,000+ for mainstream stars) *does* have cross-user overlap, so a model can genuinely learn *"listeners who like X and Y also discover Z."*
+  - Choose `k` proportional to dataset size (e.g., `k = 3` on a 50-user sandbox; `k = 10–15` on a multi-thousand-user dump).
+- **Real-world production usage:**
+  - *Offline research & benchmarks:* Nearly every recommender-system paper applies 5-core or 10-core filtering before training and evaluating.
+  - *Production (Spotify / YouTube / TikTok):* Live platforms enforce a **minimum interaction threshold** before giving an item its own behavioral ID embedding, **but they do not delete brand-new items**. Instead, sub-threshold items fall back to a **content/metadata tower** (audio, tags, titles, thumbnails) and an exploration pool until they collect enough interactions to graduate into the behavioral table.
+
+</details>
+
+<details>
+<summary><strong>35. What is Seen-Item Masking (History Filtering) in Top-K retrieval, and why set seen scores to -inf?</strong></summary>
+
+In recommender systems, excluding items a user has already interacted with is commonly called **Seen-Item Masking**, **History Filtering**, or **Novel-Item / Discovery Evaluation**.
+
+**Worked example:** Suppose the catalog has 6 artists: `[BTS, NewJeans, Billlie, tripleS, Coldplay, Radiohead]`.
+- User 1's **`train` history (Jan–Oct):** `{BTS, NewJeans}`
+- User 1's **`val` listens (Nov):** `{BTS, NewJeans, Billlie}` -> the only **brand-new discovery** is `{Billlie}`.
+
+A model scores all 6 artists for User 1:
+```text
+Raw scores:    BTS: 0.95 | NewJeans: 0.91 | Billlie: 0.74 | tripleS: 0.68 | Coldplay: 0.20 | Radiohead: 0.15
+Masked scores: BTS: -inf | NewJeans: -inf | Billlie: 0.74 | tripleS: 0.68 | Coldplay: 0.20 | Radiohead: 0.15
+```
+- **Without masking:** Top-2 returns `[BTS, NewJeans]`—telling the user to keep playing artists they already know.
+- **With masking (`scores[train_artists] = -inf` before taking Top-K):** Already-seen artists are mathematically impossible to select, so Top-2 returns `[Billlie, tripleS]`, hitting the true discovery `Billlie` at rank #1.
+
+**Real-world production usage:**
+- **Discovery surfaces** (*Spotify Discover Weekly*, *YouTube "New to You"*, *e-commerce "Customers Also Bought"*) apply history/inventory filtering before ranking so users don't get spammed with songs they already play daily or items they already own.
+- **Repeat-friendly surfaces** (*Spotify Home / Radio*, *food delivery "Order Again"*) intentionally *disable* full masking because users want to re-listen or re-order favorites.
+
+</details>
+
+<details>
+<summary><strong>36. What is Hard-Negative Mining, and how can contrastive models train without hand-labeled "bad" pairs?</strong></summary>
+
+Contrastive models learn by pulling **positive pairs** closer together in embedding space and pushing **negative pairs** farther apart—often using **self-supervised** labels generated automatically from data structure rather than manual human annotation:
+
+- **Outfit analogy (no stylist ratings required):** Slice 10,000 photos of real outfits at the waist into `(Shirt_i, Pants_i)`:
+  - **Positive (`1`):** Shirt and pants from the **same real outfit**.
+  - **Easy negative (`0`):** Random shirt + random pants (e.g., tuxedo shirt + gym shorts)—the model learns lazy shortcuts like matching color brightness.
+  - **Hard negative (`0`):** Different outfit's pants of the **same color/style**—forces the model to learn subtle fit, texture, and formality.
+- **Audio / mashup equivalent:**
+  - **Positive (`1`):** `(Vocal_i, Instrumental_i)` from the same real song.
+  - **Hard negative (`0`):** `(Vocal_i, Instrumental_j)` from a different song sharing the **same BPM and musical key** (~90–95%+ still clash rhythmically or harmonically).
+- **What about the ~5% that accidentally sound good together?** In `InfoNCE`, these **false negatives** act as mild label noise rather than breaking training—and at inference time (with the song's own instrumental masked out), the cross-song candidates the model scores highest are the best novel matches.
+- **Real-world production usage:** Standard across **CLIP** (image–text retrieval), **dense RAG retrievers** (mining BM25 top-K chunks that share exact keywords without answering the question), and **Spotify / YouTube Two-Tower retrieval** (mixing random in-batch negatives with harder near-miss candidates).
+
+</details>
+
+<details>
+<summary><strong>37. What is pandas, how does it fit next to SQL and PyTorch, and why use column-name constants?</strong></summary>
+
+Think of **`pandas`** as **in-memory SQL / spreadsheet tables in Python**:
+- A **`DataFrame`** is a 2D table with named, typed columns (analogous to a SQL table).
+- A **`Series`** is a single named column (analogous to a 1D NumPy/PyTorch vector).
+- **Role in an ML pipeline:** `Parquet / CSV -> pandas (filter, sort, group, map IDs to ints) -> PyTorch tensors`.
+
+**Two good habits early on:**
+1. **Always reassign or chain:** Almost every `pandas` method (like `.sort_values()` or `.dropna()`) returns a **new** object instead of mutating in place. Wrapping a pipeline in parentheses keeps transformations readable and prevents dropped results:
+   ```python
+   top_artists = (
+       df.groupby(Cols.ARTIST_NAME)[Cols.USER]
+       .nunique()
+       .sort_values(ascending=False)
+   )
+   ```
+2. **Define column-name constants once (e.g., `class Cols:`):** Instead of scattering raw strings like `"artist_name"` across 6 files, centralizing them gives editor autocomplete, turns typos into immediate `AttributeError`s, and isolates schema differences to `load_raw()` when switching datasets (e.g., from a Last.fm sandbox to a ListenBrainz Parquet dump).
+
+</details>

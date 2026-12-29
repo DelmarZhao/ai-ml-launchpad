@@ -5,7 +5,7 @@
 
 > **Track A Plan:** See **[docs/track_a_music_ai_plan.md](docs/track_a_music_ai_plan.md)** for the end-to-end Music & Audio AI blueprint connecting Project #1 and the Stage 4 Capstone.
 
-- **Current Bookmark:** `Stage 1 -> Project #1: Long-Tail Music Discovery Recommender (projects/music_discovery/SPEC.md)`
+- **Current Bookmark:** `Stage 1 -> Project #1 Step 2 (Phase 0 sandbox audit done in projects/music_discovery/data.py; next: watch Karpathy Ep. 5-7 and/or implement Step 2 k-core + chronological split)`
 - **Target Hardware:** Windows + NVIDIA RTX 5070 Ti (16 GB VRAM)
 - **Primary Pivot:** AI Engineer / Applied MLE (Milestone 1) -> Music/Audio Capstone Paper (Milestone 2)
 
@@ -71,3 +71,4 @@
 | 2026-12-25 | Completed Karpathy Ep. 3 (`makemore` Part 2: `mlp.py` hit `dev_loss 2.1138`, `train_loss 2.0499`, names e.g. `azria`, `danilo`, `sailor`, `zayden`, `rylen`); updated `docs/concepts_and_faq.md` (#28–33) & `docs/math_and_ml_glossary.md` | Next: Karpathy Ep. 4 (`makemore` Part 3: Activations, Gradients & BatchNorm) |
 | 2026-12-27 | Completed Karpathy Ep. 4 (`makemore` Part 3: `mlp_bn.py` hit `val 2.1067` / `train 2.0672`; PyTorch-ified `layers.py` + `mlp_pytorchified.py` + `viz.py` layer diagnostics) | Next: Stage 1 -> Project #1 (`projects/music_discovery/SPEC.md`) |
 | 2026-12-27 | Locked in **Track A (Music & Audio AI)**: wrote `docs/track_a_music_ai_plan.md`, `projects/music_discovery/SPEC.md`, and updated `docs/capstone_paper_pitch.md` (Neural Mashup Compatibility) | Next: Optionally watch Karpathy Ep. 6–7, then start Milestone 1 of Project #1 |
+| 2026-12-28 | Completed Project #1 Phase 0 (`pyarrow` installed, `lastfm-dataset-50.snappy.parquet` audited in `projects/music_discovery/data.py`: `776,336` rows, `73.4%` 1-listener skew, `53.4%` repeat-artist rate); added `docs/concepts_and_faq.md` (#34–37) & `GUIDE.md` | Next: Watch Karpathy Ep. 5–7 (Ep. 6–7 highest ROI) and/or build Step 2 (`k`-core + chronological split) in `data.py` (or swap to 2026 ListenBrainz dump) |
