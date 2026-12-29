@@ -516,3 +516,44 @@ Think of **`pandas`** as **in-memory SQL / spreadsheet tables in Python**:
 2. **Define column-name constants once (e.g., `class Cols:`):** Instead of scattering raw strings like `"artist_name"` across 6 files, centralizing them gives editor autocomplete, turns typos into immediate `AttributeError`s, and isolates schema differences to `load_raw()` when switching datasets (e.g., from a Last.fm sandbox to a ListenBrainz Parquet dump).
 
 </details>
+
+<details>
+<summary><strong>38. What are Recall@K, MRR@K, DCG / IDCG / NDCG@K, and Catalog Coverage?</strong></summary>
+
+These are the core industry **ranking and retrieval metrics** used in Recommender Systems, Search, Ads, and RAG evaluation. In all examples below, `preds[:k]` is the model's ordered Top-`K` recommendation list and `targets` is the unordered set of true relevant items for a user.
+
+- **`Recall@K` — *"What fraction of the true targets did we retrieve in the Top-`K`?"***
+  - **Why "Recall":** Same meaning as in classification and search—out of *all* relevant items that exist for this user, what fraction did the model pull back (*recall*)? `@K` restricts evaluation to the first `K` predictions (`preds[:k]`).
+  - **Example (`K = 4`):** `targets = {Billlie, PIXY}`, `preds = [TWICE, Billlie, IVE, aespa]` -> caught **1 of 2** -> **`Recall@4 = 0.50`**.
+  - **Blind spot:** Ignores **rank order** (hitting at #1 and hitting at #10 earn identical credit).
+
+- **`MRR@K` (*Mean Reciprocal Rank*) — *"How far down did the user scroll to find their first hit?"***
+  - Take the 1-indexed **rank** of the **first** hit in `preds[:k]` and compute `1 / rank` (`1.00` at #1, `0.50` at #2, `0.25` at #4, `0.00` on miss), then average across users.
+  - Widely used in **Search & RAG** when surfacing *one* right answer near the top matters most.
+  - **Blind spot:** Stops after the **first** hit—if a user has 3 true targets, MRR ignores hits #2 and #3.
+
+- **`DCG`, `IDCG`, and `NDCG@K` (*Normalized Discounted Cumulative Gain*) — *"How high did all hits rank?"***
+  - **Gain (`G`):** Binary hit score (`1` for a hit in `preds[:k]`, `0` for a miss).
+  - **Discounted (`D`):** Hits further down the list are divided by `log2(rank + 1)` (1-indexed):
+    - Rank **#1:** `1 / log2(2) = 1.00`
+    - Rank **#2:** `1 / log2(3) ≈ 0.63`
+    - Rank **#3:** `1 / log2(4) = 0.50`
+    - Rank **#4:** `1 / log2(5) ≈ 0.43`
+  - **Cumulative (`C`):** Sum the discounted gains across `preds[:k]` -> **`DCG@K`**.
+  - **Normalized (`N`):** Divide `DCG@K` by **`IDCG@K` (*Ideal DCG*)**—the maximum possible `DCG` if all `m = min(|targets|, k)` true targets sat at the very top (`ranks 1..m`). This scales every user's score into `[0, 1]`.
+  - **Example (`K = 4`, `targets = {Billlie, PIXY}`, `preds = [TWICE, Billlie, IVE, PIXY]`):**
+    - Hits at **#2** and **#4** -> `DCG@4 = 1/log2(3) + 1/log2(5) = 0.631 + 0.431 = 1.062`.
+    - Ideal (2 targets at **#1** and **#2**) -> `IDCG@4 = 1/log2(2) + 1/log2(3) = 1.000 + 0.631 = 1.631`.
+    - **`NDCG@4 = 1.062 / 1.631 = 0.651`**.
+
+- **`Catalog Coverage` — *"What % of the catalog ever gets recommended?"***
+  - Count unique items appearing across *all* users' Top-`K` lists divided by total catalog size. Exposes popularity collapse when a model keeps recycling the same small set of mainstream hits.
+
+| Metric | Question It Answers | Cares About Rank Order? | Handles Multiple Hits? |
+| :--- | :--- | :---: | :---: |
+| **`Recall@K`** | Did we find the targets anywhere in Top-`K`? | No | Yes |
+| **`MRR@K`** | How high was the **first** hit? | Yes | No |
+| **`NDCG@K`** | How high were **all** the hits? | Yes | Yes |
+| **`Catalog Coverage`** | What % of the whole catalog gets recommended? | No | — |
+
+</details>

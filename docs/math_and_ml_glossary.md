@@ -55,6 +55,10 @@ A topic-organized cheat sheet of core equations, PyTorch/NumPy primitives, and w
 | **Negative Log-Likelihood (NLL)**<br>`-probs[arange(N), y].log().mean()` | $-\frac{1}{N}\sum_{i=1}^N \log p(y_i \mid x_i)$ | Average negative log probability assigned to the true observed outcomes. Converts underflowing probability products into safe sums, shares the exact same optimum as raw likelihood, and is equivalent to Cross-Entropy when `p` comes from Softmax. |
 | **Accuracy vs. Log-Loss vs. ROC-AUC** | Threshold accuracy vs. calibration vs. ranking | Accuracy (`p >= 0.5`) maximizes 0/1 match on balanced labels, **but** misleads on imbalanced events (e.g., 2% CTR -> predicting all `0` gets 98% accuracy). Use **Log-Loss** for probability calibration and **ROC-AUC** for ranking quality. |
 | **Bayes Error Ceiling** | Irreducible noise limit | Maximum theoretical accuracy achievable even by an oracle knowing the true probabilities—imposed by stochastic `0/1` outcomes in the real world. |
+| **`Recall@K`** | $\|{\text{preds}[:k]} \cap {\text{targets}}\| / \|{\text{targets}}\|$ | Fraction of true targets retrieved anywhere in Top-`K` (ignores rank order). |
+| **`MRR@K` (Mean Reciprocal Rank)** | $\text{mean}(1 / \text{rank}_{\text{first hit}})$ | Rewards putting the **first** hit near #1 (`1.0` at #1, `0.5` at #2, `0.25` at #4, `0` on miss); ignores subsequent hits. Standard in Search & RAG. |
+| **`NDCG@K` (`DCG / IDCG`)** | $\frac{\sum_{r=1}^{k} \text{hit}_r / \log_2(r+1)}{\text{IDCG@K}}$ | **Normalized Discounted Cumulative Gain** (`∈ [0, 1]`). Position-weighted credit across **all** hits in Top-`K`, normalized by ideal top placement (`IDCG`). Gold-standard ranking metric in RecSys & Search. |
+| **`Catalog Coverage`** | $\|\bigcup \text{preds}[:k]\| / \|\text{catalog}\|$ | Fraction of all catalog items ever recommended across users; exposes popularity bias when a model recycles the same few head items. |
 
 ---
 

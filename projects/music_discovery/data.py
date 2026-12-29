@@ -1,5 +1,7 @@
+from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 pd.set_option("display.max_columns", None)
@@ -14,6 +16,24 @@ class Cols:
     ARTIST_ID = "artist_id"
     ARTIST_NAME = "artist_name"
     TRACK_NAME = "track_name"
+    # Canonical columns added during Step 2
+    ARTIST = "artist"
+    USER_IDX = "user_idx"
+    ARTIST_IDX = "artist_idx"
+
+
+@dataclass
+class PreparedData:
+    train: pd.DataFrame
+    val: pd.DataFrame
+    test: pd.DataFrame
+    artist_to_idx: dict[str, int]  # 1-indexed; 0 reserved for padding
+    idx_to_artist: dict[int, str]
+    user_to_idx: dict[str, int]
+    train_artists_by_user: dict[int, set[int]]
+    val_targets_by_user: dict[int, set[int]]   # new artists only
+    test_targets_by_user: dict[int, set[int]]  # new artists only
+    is_tail_artist: np.ndarray  # bool (num_artists + 1,); index 0 = False
 
 
 def load_raw(path: Path = DATA_PATH) -> pd.DataFrame:
@@ -65,6 +85,60 @@ def inspect_dataset(df: pd.DataFrame) -> None:
     print(f"\nConsecutive repeat-artist rate: {repeat_rate:.1%}")
 
 
+def clean_and_normalize(df: pd.DataFrame) -> pd.DataFrame:
+    # TODO 2.1: Drop rows missing user/artist/timestamp, normalize artist_name
+    # (strip + lower) into Cols.ARTIST, and drop blank artist strings.
+    # Why: Keeps niche artists missing MusicBrainz UUIDs without splitting them.
+    # APIs: df.dropna(subset=[...]), .str.strip(), .str.lower(), df.assign(...)
+    raise NotImplementedError("Implement TODO 2.1: clean_and_normalize")
+
+
+def k_core_filter(
+    df: pd.DataFrame,
+    min_artist_users: int = 3,
+    min_user_plays: int = 10,
+) -> pd.DataFrame:
+    # TODO 2.2: Loop until row count stops changing, keeping only artists with
+    # >= min_artist_users unique listeners and users with >= min_user_plays plays.
+    # Why: Removes unlearnable 1-listener noise while keeping the real long tail
+    # (use min_artist_users=3 on the 50-user sandbox; 10-15 on ListenBrainz).
+    # APIs: while True, df.groupby(...)[...].nunique(), df.groupby(...).size(), .isin(...)
+    raise NotImplementedError("Implement TODO 2.2: k_core_filter")
+
+
+def chronological_split(
+    df: pd.DataFrame,
+    train_frac: float = 0.8,
+    val_frac: float = 0.1,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    # TODO 2.3: Sort globally by Cols.TIME ascending and slice into (train, val, test).
+    # Why: Prevents temporal leakage (never predicting past plays from future listens).
+    # APIs: df.sort_values(...), df.iloc[...], .copy()
+    raise NotImplementedError("Implement TODO 2.3: chronological_split")
+
+
+def prepare_data(
+    path: Path = DATA_PATH,
+    min_artist_users: int = 3,
+    min_user_plays: int = 10,
+) -> PreparedData:
+    # TODO 2.4: Build the full PreparedData bundle from raw Parquet:
+    # - Run clean_and_normalize -> k_core_filter -> chronological_split.
+    # - Map train users (0..U-1) and artists (1..N; 0 = pad) into Cols.USER_IDX
+    #   and Cols.ARTIST_IDX; filter val/test to IDs seen in train.
+    # - Build is_tail_artist strictly from train counts (top 20% = False, bottom 80% = True).
+    # - Build train_artists_by_user and zero-repeat val_targets_by_user / test_targets_by_user.
+    # - Assert zero temporal leakage and zero overlap between train and eval targets.
+    # APIs: enumerate(..., start=1), Series.map(...), np.zeros(..., dtype=bool),
+    #       np.quantile(...), Python set difference (-), assert
+    raise NotImplementedError("Implement TODO 2.4: prepare_data")
+
+
 if __name__ == "__main__":
     df = load_raw()
     inspect_dataset(df)
+
+    # Uncomment once TODOs 2.1-2.4 are done:
+    # data = prepare_data()
+    # print(f"\nPrepared: train={len(data.train)}, val={len(data.val)}, test={len(data.test)}")
+    # print(f"Users={len(data.user_to_idx)}, Artists={len(data.artist_to_idx)}, Tail={data.is_tail_artist.sum()}")
