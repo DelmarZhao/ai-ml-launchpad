@@ -45,16 +45,20 @@ class ItemCoOccurrenceBaseline:
         pairs = train_df[[Cols.USER_IDX, Cols.ARTIST_IDX]].drop_duplicates()
         num_users = int(train_df[Cols.USER_IDX].max()) + 1 # user_ids are 0 indexed, so add 1 to the max to get num_users
         ones = np.ones(len(pairs), dtype=float)
+
+        # use a sparse binary matrix to store which user<>artist pairs we have in the listening log
         M = csr_array(
             (ones, (pairs[Cols.USER_IDX].to_numpy(), pairs[Cols.ARTIST_IDX].to_numpy())),
             shape=(num_users, num_artists + 1),
         )
 
-        S = (M.T @ M).toarray()
-        pop = np.diag(S)
+        S = (M.T @ M).toarray() # num_artist x num_artist array where each cell stores #unique common listeners between them
+        pop = np.diag(S) # stores the popularity/unique listener count for each artist
+
+        # compute cosine similarity for all artist pairs and store in sim
         denom = np.maximum(np.sqrt(np.outer(pop, pop)), 1e-12)
         sim = S / denom
-        np.fill_diagonal(sim, 0.0)
+        np.fill_diagonal(sim, 0.0) # it's nicer if we dont consider every artist's most similar artist themselve.
         self.sim = sim
 
     def recommend(
