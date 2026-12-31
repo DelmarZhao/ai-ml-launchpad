@@ -90,7 +90,10 @@ def clean_and_normalize(df: pd.DataFrame) -> pd.DataFrame:
     # (strip + lower) into Cols.ARTIST, and drop blank artist strings.
     # Why: Keeps niche artists missing MusicBrainz UUIDs without splitting them.
     # APIs: df.dropna(subset=[...]), .str.strip(), .str.lower(), df.assign(...)
-    raise NotImplementedError("Implement TODO 2.1: clean_and_normalize")
+    df = df.dropna(subset=[Cols.USER, Cols.ARTIST_NAME, Cols.TIME]).copy()
+    df[Cols.ARTIST] = df[Cols.ARTIST_NAME].str.strip().str.lower()
+    df = df[df[Cols.ARTIST] != ""]
+    return df.reset_index(drop=True)
 
 
 def k_core_filter(
@@ -103,7 +106,21 @@ def k_core_filter(
     # Why: Removes unlearnable 1-listener noise while keeping the real long tail
     # (use min_artist_users=3 on the 50-user sandbox; 10-15 on ListenBrainz).
     # APIs: while True, df.groupby(...)[...].nunique(), df.groupby(...).size(), .isin(...)
-    raise NotImplementedError("Implement TODO 2.2: k_core_filter")
+    while True:
+        original_rows = len(df)
+        artist_listener_cnts = df.groupby(Cols.ARTIST)[Cols.USER].nunique()
+        artists_to_keep = artist_listener_cnts[artist_listener_cnts >= min_artist_users].index
+
+        user_play_cnts = df.groupby(Cols.USER).size()
+        users_to_keep = user_play_cnts[user_play_cnts >= min_user_plays].index
+
+        artist_mask = df[Cols.ARTIST].isin(artists_to_keep)
+        user_mask = df[Cols.USER].isin(users_to_keep)
+        df = df[artist_mask & user_mask]
+        if len(df) == original_rows:
+            break
+
+    return df.reset_index(drop=True)
 
 
 def chronological_split(
@@ -114,7 +131,12 @@ def chronological_split(
     # TODO 2.3: Sort globally by Cols.TIME ascending and slice into (train, val, test).
     # Why: Prevents temporal leakage (never predicting past plays from future listens).
     # APIs: df.sort_values(...), df.iloc[...], .copy()
-    raise NotImplementedError("Implement TODO 2.3: chronological_split")
+    df = df.sort_values(Cols.TIME).reset_index(drop=True)
+    split1, split2 = int(len(df) * train_frac), int(len(df) * (train_frac + val_frac))
+    train = df.iloc[:split1].reset_index(drop=True)
+    val = df.iloc[split1:split2].reset_index(drop=True)
+    test = df.iloc[split2:].reset_index(drop=True)
+    return (train, val, test)
 
 
 def prepare_data(
@@ -131,7 +153,72 @@ def prepare_data(
     # - Assert zero temporal leakage and zero overlap between train and eval targets.
     # APIs: enumerate(..., start=1), Series.map(...), np.zeros(..., dtype=bool),
     #       np.quantile(...), Python set difference (-), assert
-    raise NotImplementedError("Implement TODO 2.4: prepare_data")
+    df = load_raw(path)
+    train, val, test = chronological_split(k_core_filter(clean_and_normalize(df), min_artist_users, min_user_plays))
+
+    user_to_idx = {u: i for i, u in enumerate(sorted(train[Cols.USER].unique()))}
+    artist_to_idx = {a: i for i, a in enumerate(sorted(train[Cols.ARTIST].unique()), start=1)}
+    idx_to_artist = {i: a for a, i in artist_to_idx.items()}
+
+    # filter val and test splits to users we have known prior listens we can feed to the model
+    # (so we have a known target to eval model output against)
+    # -> This is just users in the train split, since the splits are temporal!
+    val_user_mask = val[Cols.USER].isin(user_to_idx)
+    val_artist_mask = val[Cols.ARTIST].isin(artist_to_idx)
+    val = val[val_user_mask & val_artist_mask].reset_index(drop=True)
+    test_user_mask = test[Cols.USER].isin(user_to_idx)
+    test_artist_mask = test[Cols.ARTIST].isin(artist_to_idx)
+    test = test[test_user_mask & test_artist_mask].reset_index(drop=True)
+    
+    # populate USER_IDX and ARTIST_IDX columns for all splits
+    for split in (train, val, test):
+        split[Cols.USER_IDX] = split[Cols.USER].map(user_to_idx)
+        split[Cols.ARTIST_IDX] = split[Cols.ARTIST].map(artist_to_idx)
+
+    # identify and classify the long-tail artists 
+    counts = train.groupby(Cols.ARTIST_IDX)[Cols.USER_IDX].nunique().sort_values(ascending=False)
+    is_tail_artist = np.zeros(len(artist_to_idx) + 1, dtype=bool)
+    tail_ids = counts.iloc[int(0.2 * len(counts)):].index
+    is_tail_artist[tail_ids] = True
+
+    # find for all users the set of artists they listen to in the val/test splits exclduing their train artists
+    train_artists_by_user = train.groupby(Cols.USER_IDX)[Cols.ARTIST_IDX].apply(set).to_dict()
+    all_val_targets_by_user = val.groupby(Cols.USER_IDX)[Cols.ARTIST_IDX].apply(set).to_dict()
+    val_targets_by_user = {
+        u: filtered
+        for u, artists in all_val_targets_by_user.items()
+        if (filtered := artists - train_artists_by_user.get(u, set()))
+    }
+    all_test_targets_by_user = test.groupby(Cols.USER_IDX)[Cols.ARTIST_IDX].apply(set).to_dict()
+    test_targets_by_user = {
+        u: filtered
+        for u, artists in all_test_targets_by_user.items()
+        if (filtered := artists - train_artists_by_user.get(u, set()))
+    }
+
+    # check for temporal leakage
+    assert train[Cols.TIME].max() <= val[Cols.TIME].min() <= val[Cols.TIME].max() <= test[Cols.TIME].min(), "Temporal leakage detected in splits"
+
+    # check for x-split artist leakage
+    for user, targets in val_targets_by_user.items():
+        assert targets.isdisjoint(train_artists_by_user.get(user, set())), f"repeat artist found in train and val split for user {user}"
+    for user, targets in test_targets_by_user.items():
+        assert targets.isdisjoint(train_artists_by_user.get(user, set())), f"repeat artist found in train and test split for user {user}"
+
+    return PreparedData(
+        train=train,
+        val=val,
+        test=test,
+        artist_to_idx=artist_to_idx,
+        idx_to_artist=idx_to_artist,
+        user_to_idx=user_to_idx,
+        train_artists_by_user=train_artists_by_user,
+        val_targets_by_user=val_targets_by_user,
+        test_targets_by_user=test_targets_by_user,
+        is_tail_artist=is_tail_artist,
+    )
+
+
 
 
 if __name__ == "__main__":
@@ -139,6 +226,6 @@ if __name__ == "__main__":
     inspect_dataset(df)
 
     # Uncomment once TODOs 2.1-2.4 are done:
-    # data = prepare_data()
-    # print(f"\nPrepared: train={len(data.train)}, val={len(data.val)}, test={len(data.test)}")
-    # print(f"Users={len(data.user_to_idx)}, Artists={len(data.artist_to_idx)}, Tail={data.is_tail_artist.sum()}")
+    data = prepare_data()
+    print(f"\nPrepared: train={len(data.train)}, val={len(data.val)}, test={len(data.test)}")
+    print(f"Users={len(data.user_to_idx)}, Artists={len(data.artist_to_idx)}, Tail={data.is_tail_artist.sum()}")

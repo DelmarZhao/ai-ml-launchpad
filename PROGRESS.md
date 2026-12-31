@@ -5,7 +5,7 @@
 
 > **Track A Plan:** See **[docs/track_a_music_ai_plan.md](docs/track_a_music_ai_plan.md)** for the end-to-end Music & Audio AI blueprint connecting Project #1 and the Stage 4 Capstone.
 
-- **Current Bookmark:** `Stage 1 -> Project #1 Step 2 (metrics.py done & verified; 2026 ListenBrainz dump cached; next: TODO 2.1-2.4 in data.py -> TODO 4.1-4.2 in baselines.py, and/or watch Karpathy Ep. 5-7)`
+- **Current Bookmark:** `Stage 1 -> Project #1 Step 4 (data.py & metrics.py done & verified; next: TODO 4.1-4.2 in baselines.py, and/or watch Karpathy Ep. 5-7)`
 - **Target Hardware:** Windows + NVIDIA RTX 5070 Ti (16 GB VRAM)
 - **Primary Pivot:** AI Engineer / Applied MLE (Milestone 1) -> Music/Audio Capstone Paper (Milestone 2)
 
@@ -72,3 +72,4 @@
 | 2026-12-27 | Completed Karpathy Ep. 4 (`makemore` Part 3: `mlp_bn.py` hit `val 2.1067` / `train 2.0672`; PyTorch-ified `layers.py` + `mlp_pytorchified.py` + `viz.py` layer diagnostics) | Next: Stage 1 -> Project #1 (`projects/music_discovery/SPEC.md`) |
 | 2026-12-27 | Locked in **Track A (Music & Audio AI)**: wrote `docs/track_a_music_ai_plan.md`, `projects/music_discovery/SPEC.md`, and updated `docs/capstone_paper_pitch.md` (Neural Mashup Compatibility) | Next: Optionally watch Karpathy Ep. 6–7, then start Milestone 1 of Project #1 |
 | 2026-12-28 | Project #1 Phase 0 + Step 3 (`metrics.py` done & passing toy tests); `data.py`/`baselines.py` starter TODOs ready; 2026 ListenBrainz dump cached (`14.9M` listens, `33,985` users, strong K-pop/nugu coverage); added `docs/concepts_and_faq.md` (#34–38) & `docs/math_and_ml_glossary.md` ranking metrics | Next: Implement `TODO 2.1–2.4` in `data.py` -> `TODO 4.1–4.2` in `baselines.py`, and/or watch Karpathy Ep. 5–7 |
+| 2026-12-30 | Completed Project #1 Step 2 (`data.py`: `clean_and_normalize`, `k_core_filter`, `chronological_split`, `prepare_data` verified on sandbox: `train=379,632`, `val=39,353`, `test=30,821`, `40` users, `2,860` artists, `2,288` tail = `80.0%`, all `int64`, zero temporal/repeat leakage) | Next: Implement `TODO 4.1–4.2` in `baselines.py` (Global Popularity & Item-Item Co-Occurrence), and/or watch Karpathy Ep. 5–7 |
