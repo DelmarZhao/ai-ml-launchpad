@@ -557,3 +557,44 @@ These are the core industry **ranking and retrieval metrics** used in Recommende
 | **`Catalog Coverage`** | What % of the whole catalog gets recommended? | No | — |
 
 </details>
+
+<details>
+<summary><strong>39. How does a temporal split differ from an independent split, and why do we still track <code>user_id</code> if the model only takes artist histories?</strong></summary>
+
+- **Independent splits** (e.g., separate names or images): `train`, `val`, and `test` contain completely disjoint examples.
+- **Temporal splits** (time-ordered user listening logs): Time flows forward for the **same** users:
+  - **`train` (oldest 80% = past):** Trains model weights using fixed-length **sliding windows** within each user's timeline (`[last K artists] -> next artist`, where `K` is a hyperparameter just like `block_size`), *and* supplies each user's known seed history during evaluation.
+  - **`val` (next 10% = near future):** Used for hyperparameter tuning, architecture comparisons, and early stopping—never backpropagated on.
+  - **`test` (newest 10% = far future):** Locked until the very end and evaluated once.
+
+**Why track `user_id` if a history-based model never takes `user_id` as an input?**  
+Because `user_id` is strictly a **data & evaluation harness join key**—not a model feature. It performs two jobs:
+1. Keeps per-user timelines separate when building `train` sliding windows (so Alice's plays don't bleed into Bob's history).
+2. Pairs each user's past `train` seed artists (**input `X` + Seen-Item Mask**) with *their own* future `val`/`test` new-artist discoveries (**ground-truth `Y`**).
+
+That is also why `val` and `test` filter to users present in `train`: a brand-new user who only appears in `val` has an empty `train` seed history (`X = {}`), leaving nothing personalized to pass into the recommender during offline evaluation. *(At live inference time, any new person can still manually supply 3–5 seed artists!)*
+
+</details>
+
+<details>
+<summary><strong>40. Why do 90%+ of raw artist strings in real listening logs have fewer than 10 listeners (and what if <code>k</code> listeners have zero overlapping taste)?</strong></summary>
+
+Two real-world phenomena stack together in raw music listening logs:
+1. **Power-law (Zipf) skew:** A small slice (~4–5%) of artists typically accounts for ~65–70% of all total plays, while tens of thousands of niche names appear only once or twice.
+2. **Collaboration / credit-string fragmentation:** Raw track metadata often stores full credit strings like `"Artist A feat. Artist B"` or `"Artist A, Artist B"`. Every unique combination spawns a brand-new string with only 1–3 listeners (over 40% of rare strings in real logs!), splitting plays away from the lead artist unless normalized or parsed via multi-artist ID lists.
+
+**What if an artist has `k` listeners with zero overlapping taste?**  
+For example, 10 completely unrelated people playing a movie soundtrack or viral meme. In a behavioral model, that artist's embedding gets pulled in 10 opposite directions and settles near the neutral middle—receiving low similarity scores rather than poisoning genre clusters. True niche music listeners cluster heavily by taste, so `k`-core pruning works well in practice; matching across *zero* behavioral overlap requires **content features** (genre tags, lyrics, or raw audio).
+
+</details>
+
+<details>
+<summary><strong>41. What are the key <code>pandas</code> mental models and gotchas for ML data pipelines (<code>Series</code>, <code>.iloc</code>, <code>.reset_index</code>, and <code>NaN -> float64</code> promotion)?</strong></summary>
+
+- **`Series`, boolean masking, and `.isin(...)`:** A `Series` is a 1-column table with row labels (`.index`). For example, `counts = df.groupby("artist")["user_id"].nunique()` is indexed by *artist names*, not `df`'s row numbers. Filter the `Series` directly (`valid = counts[counts >= k].index`), then bridge back to `df` with a row-aligned boolean mask: `df[df["artist"].isin(valid) & df["user_id"].isin(valid_users)]`.
+  - *Classic naming quirk:* `len(df)` gives **row count**; `df.size` (property, no `()`) gives `rows * cols`; `df.groupby(...).size()` (method, with `()`) gives **rows per group**.
+- **`.iloc` vs. `.loc`:** `.iloc` slices strictly by 0-indexed **integer position** (and requires `int` bounds—passing floats like `len(df) * 0.8` raises `TypeError`). `.loc` selects by index label.
+- **`.reset_index(drop=True)`:** Filtering or sorting leaves gaps in row indices (`[0, 4, 19, ...]`). Calling `.reset_index(drop=True)` renumbers cleanly to `0..N-1` without dumping old row numbers into an extra `"index"` column (the default `drop=False`).
+- **Silent `NaN -> float64` promotion trap:** NumPy `int64` cannot store `NaN`—only floats can. Calling `Series.map(dict)` *before* filtering out unseen keys inserts `NaN` and silently casts the **entire** ID column to `float64` (`1.0`, `2.0`). Dropping `NaN` rows afterward does **not** cast it back to `int64`, causing `IndexError` later in NumPy/PyTorch indexing. **Always filter unseen keys before calling `.map(...)`.**
+
+</details>

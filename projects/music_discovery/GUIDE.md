@@ -1,7 +1,7 @@
 # Step-by-Step Build Guide — Project #1: Long-Tail ("Nugu") Music Discovery
 
 A plain-English companion to **[SPEC.md](SPEC.md)** for anyone building a multi-file PyTorch recommender project from scratch.  
-For worked examples and real-world Spotify/YouTube/TikTok usages (`k`-core, Seen-Item Masking, Hard-Negative Mining, `pandas` patterns, ranking metrics), see **[docs/concepts_and_faq.md (#34–#38)](../../docs/concepts_and_faq.md)**.
+For worked examples and real-world Spotify/YouTube/TikTok usages (`k`-core, Seen-Item Masking, Hard-Negative Mining, `pandas` patterns, ranking metrics), see **[docs/concepts_and_faq.md (#34–#41)](../../docs/concepts_and_faq.md)**.
 
 ---
 
