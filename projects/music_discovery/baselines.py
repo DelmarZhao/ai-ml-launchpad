@@ -1,6 +1,6 @@
 import numpy as np
 import pandas as pd
-from scipy.sparse import csr_matrix  # useful for TODO 4.2
+from scipy.sparse import csr_array
 
 from data import Cols, prepare_data
 from metrics import evaluate_recommendations
@@ -14,7 +14,11 @@ class GlobalPopularityBaseline:
         # holding each artist's unique train listener count (index 0 pad = -np.inf).
         # Why: Floor baseline proving popularity alone ignores the long tail.
         # APIs: train_df.groupby(Cols.ARTIST_IDX)[Cols.USER_IDX].nunique(), np.full
-        raise NotImplementedError("Implement TODO 4.1a: GlobalPopularityBaseline.fit")
+        counts = train_df.groupby(Cols.ARTIST_IDX)[Cols.USER_IDX].nunique()
+        self.scores = np.full(num_artists + 1, -np.inf)
+        self.scores[counts.index] = counts.values
+
+
 
     def recommend(
         self,
@@ -25,20 +29,33 @@ class GlobalPopularityBaseline:
         # TODO 4.1b: For each user, copy self.scores, apply Seen-Item Masking
         # (set scores[seen] = -np.inf), and return the top-k artist indices.
         # APIs: np.copy, np.argsort(...)
-        raise NotImplementedError("Implement TODO 4.1b: GlobalPopularityBaseline.recommend")
+        recommendations = {}
+        for user_id in user_ids:
+            scores = np.copy(self.scores)
+            for artist_id in train_artists_by_user[user_id]:
+                scores[artist_id] = -np.inf
+            recommendations[user_id] = [int(i) for i in np.argsort(scores, descending=True)[:k] if np.isfinite(scores[i])]
+        return recommendations
 
 
 class ItemCoOccurrenceBaseline:
     """B1: Classic cosine-normalized artist-artist co-occurrence recommender."""
 
     def fit(self, train_df: pd.DataFrame, num_artists: int) -> None:
-        # TODO 4.2a: Build a binary user x artist matrix M from train_df, compute
-        # co-occurrence S = M.T @ M, cosine-normalize by sqrt(pop_i * pop_j),
-        # and zero the diagonal (an artist shouldn't recommend itself).
-        # Store `self.sim` (shape: (num_artists + 1, num_artists + 1)).
-        # Why: Classic 2000s non-neural baseline your PyTorch net must beat.
-        # APIs: csr_matrix, matrix multiply @, .toarray(), np.sqrt, np.fill_diagonal
-        raise NotImplementedError("Implement TODO 4.2a: ItemCoOccurrenceBaseline.fit")
+        pairs = train_df[[Cols.USER_IDX, Cols.ARTIST_IDX]].drop_duplicates()
+        num_users = int(train_df[Cols.USER_IDX].max()) + 1 # user_ids are 0 indexed, so add 1 to the max to get num_users
+        ones = np.ones(len(pairs), dtype=float)
+        M = csr_array(
+            (ones, (pairs[Cols.USER_IDX].to_numpy(), pairs[Cols.ARTIST_IDX].to_numpy())),
+            shape=(num_users, num_artists + 1),
+        )
+
+        S = (M.T @ M).toarray()
+        pop = np.diag(S)
+        denom = np.maximum(np.sqrt(np.outer(pop, pop)), 1e-12)
+        sim = S / denom
+        np.fill_diagonal(sim, 0.0)
+        self.sim = sim
 
     def recommend(
         self,
@@ -46,10 +63,19 @@ class ItemCoOccurrenceBaseline:
         train_artists_by_user: dict[int, set[int]],
         k: int = 10,
     ) -> dict[int, list[int]]:
-        # TODO 4.2b: For each user, sum the similarity rows of their seen train
-        # artists, mask seen artists and index 0 to -np.inf, and return top-k.
-        # APIs: self.sim[seen_list].sum(axis=0), np.argsort(...)
-        raise NotImplementedError("Implement TODO 4.2b: ItemCoOccurrenceBaseline.recommend")
+        recommendations = {}
+        for user_id in user_ids:
+            seen = list(train_artists_by_user.get(user_id, set()))
+            if not seen:
+                recommendations[user_id] = []
+                continue
+            scores = self.sim[seen].sum(axis=0)
+            scores[0] = -np.inf
+            scores[seen] = -np.inf
+            recommendations[user_id] = [
+                int(i) for i in np.argsort(scores, descending=True)[:k] if np.isfinite(scores[i])
+            ]
+        return recommendations
 
 
 def _print_results(name: str, res: dict[str, float], k: int) -> None:
